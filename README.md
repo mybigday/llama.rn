@@ -936,6 +936,7 @@ See the [contributing guide](CONTRIBUTING.md) to learn how to contribute to the 
 - [InferrLM](https://github.com/sbhjt-gr/InferrLM): On-device AI for iOS & Android.
 - [Airgap](https://github.com/xmpuspus/airgap): Open-source React Native framework for shipping on-device, offline-first customer support chatbots. Runs Gemma 4 E2B locally via `llama.rn`. Seven industry templates ship in the repo (telco, retail, healthcare, banking, education, insurance, airlines).
 - [Quo](https://github.com/quo-ai/quo): Private AI assistant that runs open models offline on Android, desktop and in the browser. The Android app runs on `llama.rn`, with a small model built in.
+- [Off Grid AI Mobile](https://github.com/off-grid-ai/OGAM): Offline AI app for iOS and Android. Chat with local GGUF models, vision, tool calling and on-device image generation, with no account. Text and vision inference runs on `llama.rn`.
 
 ## Node.js binding
 
