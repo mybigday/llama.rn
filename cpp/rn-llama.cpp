@@ -489,6 +489,48 @@ std::string utf8_stream_gate::finish()
     return tail;
 }
 
+std::string generated_token_index::append(std::string & text, utf8_stream_gate & gate, const std::string & piece, llama_token token)
+{
+    const std::string emitted = gate.feed(piece);
+
+    // The text is cut where a stop word begins: forget the tokens past its end
+    while (!starts.empty() && starts.back().first >= text.size()) {
+        starts.pop_back();
+    }
+
+    if (token != LLAMA_TOKEN_NULL && !emitted.empty()) {
+        size_t start = emitted.size() > piece.size() ? emitted.size() - piece.size() : 0;
+        // A piece that completes a character the gate was holding starts in the
+        // middle of it: the token goes to the first byte of that character
+        while (start > 0 && (static_cast<unsigned char>(emitted[start]) & 0xC0) == 0x80) {
+            start--;
+        }
+        starts.emplace_back(text.size() + start, token);
+    }
+
+    text += emitted;
+    return emitted;
+}
+
+common_chat_input generated_token_index::chat_input(const std::string & text) const
+{
+    common_chat_input input(text);
+    for (const auto & [pos, token] : starts) {
+        if (pos < input.tokens.size()) {
+            input.tokens[pos] = token;
+        }
+    }
+    return input;
+}
+
+const common_chat_input & prompt_chat_input::get(const llama_vocab * vocab, const std::string & text)
+{
+    if (input.text != text) {
+        input = vocab ? common_chat_input_tokenize(vocab, text) : common_chat_input(text);
+    }
+    return input;
+}
+
 
 void llama_rn_context::cleanupThreadpools() {
     if (ctx != nullptr && (threadpool != nullptr || threadpool_batch != nullptr)) {
@@ -807,7 +849,7 @@ common_chat_params llama_rn_context::getFormattedChatWithJinja(
     }
     inputs.parallel_tool_calls = parallel_tool_calls;
     if (!tool_choice.empty()) {
-        inputs.tool_choice = common_chat_tool_choice_parse_oaicompat(tool_choice);
+        inputs.tool_choice = common_chat_tool_choice_parse_oaicompat(common_json(tool_choice), inputs.tools);
     }
     if (!json_schema.empty()) {
         inputs.json_schema = json_schema;

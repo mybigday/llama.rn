@@ -71,10 +71,12 @@ struct llama_rn_slot {
     std::vector<llama_token> generated_tokens;
     std::string generated_text;
     utf8_stream_gate utf8_gate;
+    generated_token_index token_index;  // token ids of generated_text, for the chat parser
 
     // Clear per-request generation text state (gate + accumulated text)
     void clear_generation_state() {
         utf8_gate.reset();
+        token_index.reset();
         generated_text.clear();
     }
 
@@ -109,6 +111,8 @@ struct llama_rn_slot {
     common_reasoning_format current_reasoning_format;
     std::string current_generation_prompt;
     std::string current_chat_parser;  // Serialized PEG parser for chat output parsing
+    prompt_chat_input generation_prompt_input;
+    prompt_chat_input prefill_input;
 
     // Sampling context (per-slot)
     common_params params_storage;

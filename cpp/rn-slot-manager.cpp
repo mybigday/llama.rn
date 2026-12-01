@@ -1282,8 +1282,7 @@ void llama_rn_slot_manager::sample_and_callback() {
                         }
                         token_output.request_id = slot.request_id;
 
-                        token_output.text = slot.utf8_gate.feed(token_output.text);
-                        slot.generated_text += token_output.text;
+                        token_output.text = slot.token_index.append(slot.generated_text, slot.utf8_gate, token_output.text, token_output.tok);
 
                         const int64_t t_current = ggml_time_us();
                         slot.t_token_generation = (t_current - slot.t_start_generation) / 1e6;
@@ -1400,8 +1399,7 @@ void llama_rn_slot_manager::sample_and_callback() {
                 }
 
                 std::string token_text = common_token_to_piece(parent_ctx->ctx, new_token_id);
-                token_text = slot.utf8_gate.feed(token_text);
-                slot.generated_text += token_text;
+                token_text = slot.token_index.append(slot.generated_text, slot.utf8_gate, token_text, new_token_id);
 
                 // Update token generation timing
                 const int64_t t_current = ggml_time_us();

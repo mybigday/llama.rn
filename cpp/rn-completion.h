@@ -86,6 +86,7 @@ struct llama_rn_context_completion {
     std::vector<float> embeddings;
     int embedding_dim = 0;
     utf8_stream_gate utf8_gate;
+    generated_token_index token_index;  // token ids of generated_text, for the chat parser
     std::vector<completion_token_output> generated_token_probs;
     size_t num_draft_tokens = 0;
     size_t num_draft_tokens_accepted = 0;
@@ -135,6 +136,8 @@ struct llama_rn_context_completion {
     common_reasoning_format current_reasoning_format = COMMON_REASONING_FORMAT_NONE;
     std::string current_generation_prompt;
     std::string current_chat_parser;  // Serialized PEG parser for chat output parsing
+    prompt_chat_input generation_prompt_input;
+    prompt_chat_input prefill_input;
 
     // Sampling context
     common_sampler *ctx_sampling = nullptr;

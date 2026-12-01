@@ -1,8 +1,12 @@
 TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
 (BlueMagpie-TTS) and CosyVoice (CosyVoice-300M / BreezyVoice speech LM).
+
+Where upstream keeps appending to a list (the `case` groups, the pre-type
+enum), our entry goes at the head of it: an entry at the tail collides with
+every upstream addition and the patch stops applying.
 --- a/src/llama-arch.cpp
 +++ b/src/llama-arch.cpp
-@@ -172,6 +172,8 @@
+@@ -176,6 +176,8 @@
      { LLM_ARCH_GLM5_NEXT,        "glm5-next"        },
      { LLM_ARCH_TALKIE,           "talkie"           },
      { LLM_ARCH_MELLUM,           "mellum"           },
@@ -11,7 +15,7 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
      { LLM_ARCH_NANBEIGE,         "nanbeige"         },
      { LLM_ARCH_QWEN3TTS,         "qwen3tts"         },
      { LLM_ARCH_POCKETTTS,        "pockettts"        },
-@@ -202,6 +204,12 @@
+@@ -211,6 +213,12 @@
      { LLM_KV_GENERAL_SAMPLING_MIROSTAT,              "general.sampling.mirostat"             },
      { LLM_KV_GENERAL_SAMPLING_MIROSTAT_TAU,          "general.sampling.mirostat_tau"         },
      { LLM_KV_GENERAL_SAMPLING_MIROSTAT_ETA,          "general.sampling.mirostat_eta"         },
@@ -24,7 +28,7 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
      { LLM_KV_GENERAL_NAME,                           "general.name"                          },
      { LLM_KV_GENERAL_AUTHOR,                         "general.author"                        },
      { LLM_KV_GENERAL_VERSION,                        "general.version"                       },
-@@ -882,6 +890,11 @@
+@@ -916,6 +924,11 @@
      { LLM_TENSOR_MASKED_EMBD_ORDERING,                   "masked_embd_ordering" },
      { LLM_TENSOR_FC,                                     "fc" },
      { LLM_TENSOR_D2T,                                    "d2t" },
@@ -36,7 +40,7 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
      { LLM_TENSOR_DSPARK_MARKOV_W1,                       "markov_w1" },
      { LLM_TENSOR_DSPARK_MARKOV_W2,                       "markov_w2" },
      { LLM_TENSOR_DSPARK_CONF_PROJ,                       "conf_proj" },
-@@ -1284,6 +1297,12 @@
+@@ -1356,6 +1369,12 @@
      // eagle3
      {LLM_TENSOR_FC,                         {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
      {LLM_TENSOR_D2T,                        {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_SET_ROWS}},
@@ -49,11 +53,11 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
      // dspark
      {LLM_TENSOR_DSPARK_MARKOV_W1,           {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_GET_ROWS}},
      {LLM_TENSOR_DSPARK_MARKOV_W2,           {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
-@@ -1419,6 +1438,7 @@
-         case LLM_ARCH_MINIMAX_01:
-         case LLM_ARCH_ZONOS3:
-         case LLM_ARCH_INKLING2:
+@@ -1490,6 +1509,7 @@
+ bool llm_arch_is_hybrid(const llm_arch & arch) {
+     switch (arch) {
+         case LLM_ARCH_JAMBA:
 +        case LLM_ARCH_BARBET:
-             return true;
-         default:
-             return false;
+         case LLM_ARCH_FALCON_H1:
+         case LLM_ARCH_PLAMO2:
+         case LLM_ARCH_GRANITE_HYBRID:

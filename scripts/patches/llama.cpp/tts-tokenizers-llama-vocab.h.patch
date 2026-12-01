@@ -7,13 +7,18 @@ TTS backbone tokenizers, ported from codec.cpp's llama.cpp patches:
   (BricksDisplay/Chatterbox-Multilingual-TTS-GGUF since 2026-10-21).
 - UGM byte fallback (patches/ugm-byte-fallback-llamacpp.patch): Pocket-TTS's
   SentencePiece vocab.
+
+Where upstream keeps appending to a list (the `case` groups, the pre-type
+enum), our entry goes at the head of it: an entry at the tail collides with
+every upstream addition and the patch stops applying.
 --- a/src/llama-vocab.h
 +++ b/src/llama-vocab.h
-@@ -76,6 +76,7 @@
-     LLAMA_VOCAB_PRE_TYPE_SOPRANO           = 65,
-     LLAMA_VOCAB_PRE_TYPE_TEKKEN_NUM3       = 66,
-     LLAMA_VOCAB_PRE_TYPE_ZONOS3            = 67,
-+    LLAMA_VOCAB_PRE_TYPE_CHATTERBOX        = 68,
- };
- 
- // HF Metaspace pre-tokenizer prepend_scheme
+@@ -10,6 +10,8 @@
+ // pre-tokenization types
+ enum llama_vocab_pre_type {
+     LLAMA_VOCAB_PRE_TYPE_DEFAULT           = 0,
++    // llama.rn: numbered and placed apart from upstream's entries, which grow at the tail
++    LLAMA_VOCAB_PRE_TYPE_CHATTERBOX        = 1000,
+     LLAMA_VOCAB_PRE_TYPE_LLAMA3            = 1,
+     LLAMA_VOCAB_PRE_TYPE_DEEPSEEK_LLM      = 2,
+     LLAMA_VOCAB_PRE_TYPE_DEEPSEEK_CODER    = 3,

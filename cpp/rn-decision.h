@@ -11,8 +11,8 @@
 //
 // The blobs ported from, checked by scripts/sync-vendor.sh: when upstream changes
 // them, carry the change over and update these lines.
-// upstream-blob: tools/server/server-decision.cpp 8b9911f64752492f75a73cf9c84a9bd4ac111ed7
-// upstream-blob: tools/server/server-decision.h 82af98ca14ef3df8a8e90a40a1c25875195283c8
+// upstream-blob: tools/server/server-decision.cpp 32eeec3610105f0fd5dc83661a02491150a4cd9b
+// upstream-blob: tools/server/server-decision.h 175aa46ebac3d317a204bced67ef084bb9b2fb9f
 //
 // The functions keep upstream's names and split so that an upstream change can
 // be carried over function by function. What differs:
@@ -25,6 +25,10 @@
 //     type (upstream lets only some types take images; nimble's own prompt has no place)
 //   - the decode loop is llama.rn's own (llama_rn_decision_eval), the server's
 //     task queue and its shared-prefix grouping are not ported
+//   - lfm3-d1 reading up to 16 questions in one pass (set_size(), fill_task_set(),
+//     b12887) is not ported: every question keeps its own prompt
+//   - parse_questions() is not told whether the model has an audio encoder: a spoken
+//     question to lfm3-d1-omni without one is rejected when its prompt is built
 //   - the media of a prompt that is read from the embeddings output (clef, lfm2-d1-omni)
 //     go in one batch with its text, as llama-server's add_prompt_mixed() does
 //   - a model with no <arch>.decision.type but a `system_one` template is read the
@@ -125,7 +129,6 @@ struct llama_rn_decision_profile {
     bool no_prefix_cache  = false; // a prompt is never evaluated as a continuation of the previous one
     bool optional_instructions = false; // the instructions may be left out, the template has a default
     bool forbids_instructions = false; // the task is part of the prompt, an instructions is not used (minicpm-ocr-jev)
-    bool forbids_spoken     = false; // a spoken question needs a model with audio input (lfm3-d1)
     bool state_must_be_text = false; // the state must be a string (minicpm-ocr-jev: the OCR text)
     bool single_question  = false;   // the model answers exactly one question (minicpm-ocr-jev)
     bool labels_alpha2    = false; // per-question codes are A..Z then AA, AB.. instead of A..Z then 00..99 (lfm3-d1)

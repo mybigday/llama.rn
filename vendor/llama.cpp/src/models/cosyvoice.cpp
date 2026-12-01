@@ -143,7 +143,7 @@ llama_model_cosyvoice::graph::graph(const llama_model & model_base, const llm_gr
         ggml_tensor * kq_b = ggml_mul_mat(ctx0, kpos, u);                                              // [n_kv, T, H]
         cb(kq_b, "kq_pos", il);
 
-        cur = build_attn(inp_attn, layer.wo, layer.wo_b, nullptr, qu, k, v, kq_b, nullptr, nullptr,
+        cur = build_attn(inp_attn, layer.wo, layer.wo_b, qu, k, v, kq_b, nullptr, nullptr,
                          1.0f / sqrtf((float) n_embd_head), il);
 
         if (il == n_layer - 1 && inp_out_ids) {
@@ -154,9 +154,9 @@ llama_model_cosyvoice::graph::graph(const llama_model & model_base, const llm_gr
 
         cur = build_norm(ffn_inp, layer.ffn_norm, layer.ffn_norm_b, LLM_NORM, il);
         cur = build_ffn(cur,
-                layer.ffn_up,   x.ffn_up_b,   NULL,
-                NULL,           NULL,         NULL,
-                layer.ffn_down, x.ffn_down_b, NULL,
+                layer.ffn_up,   x.ffn_up_b,
+                NULL,           NULL,
+                layer.ffn_down, x.ffn_down_b,
                 NULL, LLM_FFN_RELU, LLM_FFN_SEQ, il);
         cur = ggml_add(ctx0, cur, ffn_inp);
         cb(cur, "l_out", il);
