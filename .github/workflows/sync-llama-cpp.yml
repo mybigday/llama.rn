@@ -29,12 +29,14 @@ jobs:
       previous_tag: ${{ steps.info.outputs.previous_tag }}
       current_tag: ${{ steps.info.outputs.current_tag }}
       changelog: ${{ steps.info.outputs.changelog }}
+      patches: ${{ steps.info.outputs.patches }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           # Full history: the sync branch is rebuilt from main or extended from
-          # its own remote-tracking ref below
+          # its own remote-tracking ref below, and scripts/sync-vendor.sh looks
+          # up the pin a patch was written against when it has to rebase it
           fetch-depth: 0
           lfs: true
 
@@ -123,6 +125,14 @@ jobs:
             echo "changelog<<CHANGELOG_EOF"
             echo "$LLAMA_CHANGELOG"
             echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          # Patches that differ from main: rebased by scripts/sync-vendor.sh
+          # when they stopped applying, or fixed by hand on the branch
+          {
+            echo "patches<<PATCHES_EOF"
+            git diff --name-only origin/main HEAD -- scripts/patches | sed 's/.*/- `&`/'
+            echo "PATCHES_EOF"
           } >> "$GITHUB_OUTPUT"
 
       - name: Fail if the sync failed
@@ -258,6 +268,13 @@ jobs:
             STATUS_NOTE="All checks passed ([workflow run]($RUN_URL))."
           fi
 
+          PATCHES_NOTE=""
+          if [[ -n "$PATCHES" ]]; then
+            PATCHES_NOTE="**Patches changed** (a patch that stops applying is rebased onto the new upstream with a 3-way merge; review these diffs):
+          $PATCHES
+          "
+          fi
+
           # Prepare PR body with llama.cpp changes
           PR_BODY="🤖 **Automated llama.cpp sync**
 
@@ -276,6 +293,7 @@ jobs:
 
           $STATUS_NOTE
 
+          $PATCHES_NOTE
           <details>
           <summary>📋 llama.cpp changes ($PREVIOUS_TAG → $CURRENT_TAG)</summary>
 
@@ -306,6 +324,7 @@ jobs:
           PREVIOUS_TAG: ${{ needs.sync.outputs.previous_tag }}
           CURRENT_TAG: ${{ needs.sync.outputs.current_tag }}
           LLAMA_CHANGELOG: ${{ needs.sync.outputs.changelog }}
+          PATCHES: ${{ needs.sync.outputs.patches }}
           SYNC_RESULT: ${{ needs.sync.outputs.sync_result }}
           ANDROID_RESULT: ${{ needs.build-android.result }}
           IOS_RESULT: ${{ needs.build-ios.outputs.ios_result }}

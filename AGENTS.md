@@ -49,7 +49,7 @@
 
 1. Clones/fetches each upstream pinned in `vendor/VERSIONS` into `~/.cache/llama.rn/`
 2. Exports the subset llama.rn builds into `vendor/<dep>/`, unchanged and in upstream layout
-3. Applies `scripts/patches/<dep>/*.patch`
+3. Applies `scripts/patches/<dep>/*.patch`. A patch that no longer applies is rebased onto the new upstream with a 3-way merge and its patch file rewritten; only a real conflict fails the sync (see `vendor/README.md`)
 4. Regenerates `src/version.ts` and the version headers/`build-info.cpp` upstream would generate at build time
 
 Its output is committed. Run it after changing `vendor/VERSIONS` or a patch; running it on a clean tree must produce no diff. To change upstream code, edit the vendored file in place and regenerate its patch with `scripts/update-patch.sh <dep> <path> [name]`.

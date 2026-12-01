@@ -96,12 +96,7 @@ if(ENABLE_HEXAGON)
         message(FATAL_ERROR "Hexagon requested but SDK / QAIC stubs missing (run scripts/build-hexagon-htp.sh)")
     endif()
     target_sources(kv_cache_reuse_test PRIVATE
-        ${RNLLAMA_GGML_HEXAGON_DIR}/ggml-hexagon.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-drv.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-repack.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-fusion.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-kparams.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-opnode.cpp
+        ${RNLLAMA_GGML_HEXAGON_SOURCES}
         ${HTP_STUB_DIR}/htp_iface_stub.c)
     target_include_directories(kv_cache_reuse_test PRIVATE
         ${HEXAGON_SDK_ROOT}/incs
@@ -145,12 +140,7 @@ if(ENABLE_OPENCL)
 endif()
 if(ENABLE_HEXAGON)
     target_sources(kv_cache_bench PRIVATE
-        ${RNLLAMA_GGML_HEXAGON_DIR}/ggml-hexagon.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-drv.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-repack.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-fusion.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-kparams.cpp
-        ${RNLLAMA_GGML_HEXAGON_DIR}/htp-opnode.cpp
+        ${RNLLAMA_GGML_HEXAGON_SOURCES}
         ${HTP_STUB_DIR}/htp_iface_stub.c)
     target_include_directories(kv_cache_bench PRIVATE
         ${HEXAGON_SDK_ROOT}/incs

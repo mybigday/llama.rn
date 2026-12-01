@@ -1,14 +1,19 @@
 llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI bridge returns the chat parser from getFormattedChat to JS and receives it back with the completion params, so it must round-trip as a string.
+The JSON form holds what parsing needs: an until parser's matcher is rebuilt from
+its branches on load, and the arena's token table, which only the builder reads,
+is not kept.
 --- a/common/peg-parser.cpp
 +++ b/common/peg-parser.cpp
-@@ -1813,7 +1813,310 @@
+@@ -2252,9 +2252,357 @@
+         builder.add_rule("root", string_join(trigger_names, " | "));
+     } else if (root_ != COMMON_PEG_INVALID_PARSER_ID) {
          builder.add_rule("root", to_gbnf(root_));
-     }
- }
++    }
++}
 +
 +static common_json serialize_parser_variant(const common_peg_parser_variant & variant) {
 +    using json = common_json;
- 
++
 +    return std::visit([](const auto & p) -> json {
 +        using T = std::decay_t<decltype(p)>;
 +
@@ -20,6 +25,10 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +            return json{{"type", "end"}};
 +        } else if constexpr (std::is_same_v<T, common_peg_literal_parser>) {
 +            return json{{"type", "literal"}, {"literal", p.literal}};
++        } else if constexpr (std::is_same_v<T, common_peg_token_parser>) {
++            return json{{"type", "token"}, {"token", p.token}, {"piece", p.piece}};
++        } else if constexpr (std::is_same_v<T, common_peg_token_not_parser>) {
++            return json{{"type", "token_not"}, {"tokens", p.tokens}};
 +        } else if constexpr (std::is_same_v<T, common_peg_sequence_parser>) {
 +            return json{{"type", "sequence"}, {"children", p.children}};
 +        } else if constexpr (std::is_same_v<T, common_peg_choice_parser>) {
@@ -55,7 +64,18 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +        } else if constexpr (std::is_same_v<T, common_peg_string_parser>) {
 +            return json{{"type", "string"}, {"delimiter", std::string(1, p.delimiter)}};
 +        } else if constexpr (std::is_same_v<T, common_peg_until_parser>) {
-+            return json{{"type", "until"}, {"delimiters", p.delimiters}};
++            // the matcher is derived from the branches, from_json() builds it again
++            json branches = json::array();
++            for (const auto & branch : p.branches) {
++                branches.push_back({{"delimiter", branch.delimiter}, {"rest", branch.rest}});
++            }
++            return json{
++                {"type", "until"},
++                {"branches", branches},
++                {"include", p.include},
++                {"optional", p.optional},
++                {"content", p.content}
++            };
 +        } else if constexpr (std::is_same_v<T, common_peg_schema_parser>) {
 +            return json{
 +                {"type", "schema"},
@@ -68,7 +88,9 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +                {"type", "rule"},
 +                {"name", p.name},
 +                {"child", p.child},
-+                {"trigger", p.trigger}
++                {"trigger", p.trigger},
++                {"start", p.start},
++                {"rest", p.rest}
 +            };
 +        } else if constexpr (std::is_same_v<T, common_peg_ref_parser>) {
 +            return json{{"type", "ref"}, {"name", p.name}};
@@ -82,8 +104,9 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +            };
 +        } else if constexpr (std::is_same_v<T, common_peg_gbnf_parser>) {
 +            return json{{"type", "gbnf"}, {"child", p.child}, {"grammar", p.grammar}};
-+        } else if constexpr (std::is_same_v<T, common_peg_ac_parser>) {
-+            return json{{"type", "ac"}, {"child", p.child}, {"delimiters", p.delimiters}};
++        } else {
++            // a parser type upstream adds must be given a JSON form here and in deserialize_parser_variant()
++            static_assert(is_always_false_v<T>);
 +        }
 +    }, variant);
 +}
@@ -122,6 +145,18 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +        }
 +        return common_peg_literal_parser{j["literal"]};
 +    }
++    if (type == "token") {
++        if (!j.contains("token") || !j.contains("piece")) {
++            throw std::runtime_error("token parser missing required fields");
++        }
++        return common_peg_token_parser{j["token"].get<llama_token>(), j["piece"].get<std::string>()};
++    }
++    if (type == "token_not") {
++        if (!j.contains("tokens") || !j["tokens"].is_array()) {
++            throw std::runtime_error("token_not parser missing or invalid 'tokens' field");
++        }
++        return common_peg_token_not_parser{j["tokens"].get<std::vector<llama_token>>()};
++    }
 +    if (type == "sequence") {
 +        if (!j.contains("children") || !j["children"].is_array()) {
 +            throw std::runtime_error("sequence parser missing or invalid 'children' field");
@@ -149,7 +184,7 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +            throw std::runtime_error("and parser missing 'child' field");
 +        }
 +        return common_peg_and_parser{j["child"].get<common_peg_parser_id>()};
-+    }
+     }
 +    if (type == "not") {
 +        if (!j.contains("child")) {
 +            throw std::runtime_error("not parser missing 'child' field");
@@ -194,10 +229,25 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +        return common_peg_string_parser{delimiter[0]};
 +    }
 +    if (type == "until") {
-+        if (!j.contains("delimiters") || !j["delimiters"].is_array()) {
-+            throw std::runtime_error("until parser missing or invalid 'delimiters' field");
++        if (!j.contains("branches") || !j["branches"].is_array() ||
++            !j.contains("include") || !j.contains("optional") || !j.contains("content")) {
++            throw std::runtime_error("until parser missing required fields");
 +        }
-+        return common_peg_until_parser{j["delimiters"].get<std::vector<std::string>>()};
++        // the matcher is left empty here: from_json() builds it once every parser is loaded
++        common_peg_until_parser parser;
++        for (const auto & branch_json : j["branches"]) {
++            if (!branch_json.contains("delimiter") || !branch_json.contains("rest")) {
++                throw std::runtime_error("until branch missing 'delimiter' or 'rest' field");
++            }
++            parser.branches.push_back({
++                branch_json["delimiter"].get<common_peg_parser_id>(),
++                branch_json["rest"].get<common_peg_parser_id>()
++            });
++        }
++        parser.include = j["include"].get<bool>();
++        parser.optional = j["optional"].get<bool>();
++        parser.content = j["content"].get<common_peg_parser_id>();
++        return parser;
 +    }
 +    if (type == "schema") {
 +        if (!j.contains("child") || !j.contains("name") || !j.contains("raw")) {
@@ -210,13 +260,16 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +        return parser;
 +    }
 +    if (type == "rule") {
-+        if (!j.contains("name") || !j.contains("child") || !j.contains("trigger")) {
++        if (!j.contains("name") || !j.contains("child") || !j.contains("trigger") ||
++            !j.contains("start") || !j.contains("rest")) {
 +            throw std::runtime_error("rule parser missing required fields");
 +        }
 +        return common_peg_rule_parser{
 +            j["name"].get<std::string>(),
 +            j["child"].get<common_peg_parser_id>(),
-+            j["trigger"].get<bool>()
++            j["trigger"].get<bool>(),
++            j["start"].get<common_peg_parser_id>(),
++            j["rest"].get<common_peg_parser_id>()
 +        };
 +    }
 +    if (type == "ref") {
@@ -253,19 +306,9 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +        };
 +    }
 +
-+    if (type == "ac") {
-+        if (!j.contains("child") || !j.contains("delimiters") || !j["delimiters"].is_array() || j["delimiters"].empty()) {
-+            throw std::runtime_error("ac parser requires 'child' and a non-empty 'delimiters' array");
-+        }
-+        return common_peg_ac_parser{
-+            j["child"].get<common_peg_parser_id>(),
-+            j["delimiters"].get<std::vector<std::string>>(),
-+        };
-+    }
-+
 +    throw std::runtime_error("Unknown parser type: " + type);
-+}
-+
+ }
+ 
 +common_peg_arena common_peg_arena::from_json(const common_json & j) {
 +    if (!j.contains("parsers") || !j["parsers"].is_array()) {
 +        throw std::runtime_error("JSON missing or invalid 'parsers' array");
@@ -296,6 +339,13 @@ llama.rn: keep common_peg_arena save/load (removed upstream in #30210). The JSI 
 +    arena.root_ = j["root"].get<common_peg_parser_id>();
 +    if (arena.root_ != COMMON_PEG_INVALID_PARSER_ID && arena.root_ >= arena.parsers_.size()) {
 +        throw std::runtime_error("Root references invalid parser ID: " + std::to_string(arena.root_));
++    }
++
++    // a delimiter may be any parser of the arena, so the matchers wait until all of them are loaded
++    for (auto & parser : arena.parsers_) {
++        if (auto * until = std::get_if<common_peg_until_parser>(&parser)) {
++            until->matcher = build_until_matcher(arena, until->branches, until->include);
++        }
 +    }
 +
 +    return arena;

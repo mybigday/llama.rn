@@ -65,6 +65,11 @@ runs:
           # Xcode has no compiler launcher setting. It runs ccache when it finds
           # it as `clang` on PATH, which the builds ask for with CC=clang
           # (example/package.json build:ios, scripts/build-ios.sh).
+          # build:ios also turns precompiled prefix headers off: a PCH restored
+          # from this cache records the mtime of its prefix header, and the
+          # Pods cache may come from another job, which wrote that header at a
+          # different time ("has been modified since the precompiled header
+          # was built").
           echo "$(brew --prefix ccache)/libexec" >> "$GITHUB_PATH"
         fi
       shell: bash

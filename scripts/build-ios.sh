@@ -80,11 +80,11 @@ copy_headers() {
   mkdir -p "$headers/nlohmann"
   cp "$llama_cpp"/vendor/nlohmann/*.hpp "$headers/nlohmann/"
 
-  # common/ headers the glue needs, at the root (included without a path prefix)
-  local h
-  for h in chat.h common.h sampling.h speculative.h json.h json-schema-to-grammar.h json-schema.h peg-parser.h; do
-    cp "$llama_cpp/common/$h" "$headers/"
-  done
+  # common/ headers at the root (the glue includes them without a path prefix).
+  # All of them, so a header upstream starts including is never missing, and
+  # last: where a name exists twice (unicode.h) common/ wins over src/, as it
+  # does in the include order of cmake/rnllama-sources.cmake.
+  cp "$llama_cpp"/common/*.h "$headers/"
 }
 
 copy_framework_support_files() {

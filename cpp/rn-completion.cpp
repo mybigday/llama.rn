@@ -118,6 +118,7 @@ void llama_rn_context_completion::rewind() {
     embedding_dim = 0;
     generated_token_probs.clear();
     utf8_gate.reset();
+    token_index.reset();
     truncated = false;
     context_full = false;
     stopped_eos = false;
@@ -1493,7 +1494,7 @@ completion_token_output llama_rn_context_completion::doCompletion()
     completion_token_output token_with_probs = nextToken();
 
     const std::string token_text = token_with_probs.tok == -1 ? "" : common_token_to_piece(parent_ctx->ctx, token_with_probs.tok);
-    generated_text += utf8_gate.feed(token_text);
+    token_index.append(generated_text, utf8_gate, token_text, token_with_probs.tok);
 
     if (parent_ctx->params.sampling.n_probs > 0)
     {
@@ -1530,14 +1531,17 @@ completion_token_output llama_rn_context_completion::doCompletion()
 completion_chat_output llama_rn_context_completion::parseChatOutput(bool is_partial) {
     common_chat_parser_params syntax;
     syntax.format = static_cast<common_chat_format>(current_chat_format);
-    syntax.generation_prompt = common_chat_input(current_generation_prompt);
+    const llama_vocab * vocab = parent_ctx && parent_ctx->model ? llama_model_get_vocab(parent_ctx->model) : nullptr;
+    syntax.generation_prompt = generation_prompt_input.get(vocab, current_generation_prompt);
 
     // Load the PEG parser if available (required for COMMON_CHAT_FORMAT_PEG_* formats)
     if (!current_chat_parser.empty()) {
         syntax.parser.load(current_chat_parser);
     }
 
-    common_chat_msg parsed_msg = common_chat_parse(common_chat_input(prefill_text + generated_text), is_partial, syntax);
+    common_chat_input input = prefill_input.get(vocab, prefill_text);
+    input.append(token_index.chat_input(generated_text));
+    common_chat_msg parsed_msg = common_chat_parse(input, is_partial, syntax);
 
     completion_chat_output result;
 

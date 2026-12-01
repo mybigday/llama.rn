@@ -36,7 +36,9 @@ commit is in `VERSIONS` and `src/version.ts`.
    `src/version.ts` and the version headers upstream normally produces at
    build time (`src/llama-version.h`, `ggml/src/ggml-version.h`,
    `common/build-info.cpp`), and writes the resolved `*_COMMIT` back.
-3. Fix any patch that no longer applies (see below), then commit the result.
+3. Review the patches the sync rebased and fix the ones it could not (see
+   [When a patch stops applying](#when-a-patch-stops-applying)), then commit
+   the result.
 
 The daily `sync-llama-cpp` workflow does exactly this for the newest llama.cpp
 `bNNNNN` release via `scripts/update-llama-cpp.sh`, on the `auto/sync-llama.cpp`
@@ -67,6 +69,34 @@ To change or add one:
 
 Do not edit vendored files without regenerating the patch: the next sync
 re-exports upstream and reapplies only what is in `scripts/patches/`.
+
+### When a patch stops applying
+
+A patch stops applying when upstream changes the lines it touches or the ones
+around them. `sync-vendor.sh` then redoes it as a 3-way merge between the
+patched file of the previous pin and the new upstream file, and rewrites the
+patch from the result:
+
+| Upstream | Result |
+| --- | --- |
+| changed lines near the patch | merged, the patch is regenerated |
+| added lines at the same spot as the patch (one more entry at the end of the same list) | both additions are kept, upstream's first |
+| took the change | the patch shrinks, or is removed when nothing is left |
+| changed the same lines differently | the sync fails; the vendored file is left with conflict markers |
+
+For a conflict, resolve the markers in the vendored file, run the
+`scripts/update-patch.sh` command the sync printed, and sync again. The other
+patches are still applied and every failure is reported in one run.
+
+A rebased patch shows up in `git status` (the sync PR lists them). Read its
+diff: a merge that applies is not always right, e.g. keeping both additions
+cannot tell that two enum entries now share a value. This is also why an entry
+added to a list upstream keeps appending to (a `case` group, an enum) goes at
+the head of that list with a value of its own, not at the tail.
+
+What a merge cannot fix still fails in the builds: an upstream API a patch or
+`cpp/` calls that changed, or a new placeholder in the version templates (the
+sync stops on an unfilled one).
 
 ## Generated files inside the trees
 

@@ -518,6 +518,123 @@ static bool test_slot_toolcall_invalid_utf8(const std::string & parser) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Token-aware parsers: a marker that is a special token of the model is
+// matched by its token id (common_peg_token_parser), not by its text. The ids
+// of the generated tokens have to reach parseChatOutput, and the parser has
+// to keep its token parsers through save()/load().
+// ---------------------------------------------------------------------------
+
+static const llama_token TOKEN_TOOL_OPEN  = 100;
+static const llama_token TOKEN_TOOL_CLOSE = 101;
+static const llama_token TOKEN_PLAIN      = 7; // any token that is not a marker
+
+// content, then one get_weather call between two special tokens
+static std::string build_token_tool_parser() {
+    common_peg_tokens specials;
+    const std::pair<llama_token, std::string> markers[] = {
+        {TOKEN_TOOL_OPEN, "<|tool_call>"}, {TOKEN_TOOL_CLOSE, "<tool_call|>"},
+    };
+    for (const auto & [id, text] : markers) {
+        specials.tokens[id] = {text, LLAMA_TOKEN_ATTR_CONTROL};
+        specials.ids[text] = id;
+    }
+
+    auto parser = build_chat_peg_parser(specials, [&](common_chat_peg_builder & p) {
+        auto open  = p.token("<|tool_call>");
+        auto close = p.token("<tool_call|>");
+        auto tool_call = p.tool(p.sequence({
+            p.tool_open(open + p.tool_name(p.literal("get_weather"))),
+            p.tool_args(p.json()),
+            p.tool_close(close),
+        }));
+        return p.content(p.until(open)) + p.optional(tool_call) + p.end();
+    });
+    return parser.save();
+}
+
+struct sampled_piece {
+    std::string text;
+    llama_token token;
+};
+
+// As doCompletion() does for each sampled token
+static completion_chat_output run_token_parse(const std::vector<sampled_piece> & pieces, const std::string & parser) {
+    llama_rn_context_completion completion(nullptr);
+    completion.current_chat_format = COMMON_CHAT_FORMAT_PEG_NATIVE;
+    completion.current_reasoning_format = COMMON_REASONING_FORMAT_NONE;
+    completion.current_chat_parser = parser;
+    for (const auto & piece : pieces) {
+        completion.token_index.append(completion.generated_text, completion.utf8_gate, piece.text, piece.token);
+    }
+    completion.generated_text += completion.utf8_gate.finish();
+    return completion.parseChatOutput(false);
+}
+
+static bool test_token_marker_parsed_by_id(const std::string & parser) {
+    try {
+        // "é" arrives split over two tokens, right before the marker
+        auto out = run_token_parse({
+            {"Caf", TOKEN_PLAIN}, {"\xC3", TOKEN_PLAIN}, {"\xA9 ", TOKEN_PLAIN},
+            {"<|tool_call>", TOKEN_TOOL_OPEN}, {"get_weather", TOKEN_PLAIN},
+            {"{\"city\":", TOKEN_PLAIN}, {"\"Z\xC3\xBCrich\"}", TOKEN_PLAIN},
+            {"<tool_call|>", TOKEN_TOOL_CLOSE},
+        }, parser);
+        if (out.tool_calls.size() != 1 || out.tool_calls[0].name != "get_weather") {
+            std::cout << "[expected the get_weather call, got " << out.tool_calls.size() << " calls] ";
+            return false;
+        }
+        const auto args = nlohmann::json::parse(out.tool_calls[0].arguments);
+        return out.content == "Caf\xC3\xA9 " && args.at("city") == "Z\xC3\xBCrich";
+    } catch (const std::exception & e) {
+        std::cout << "[threw: " << e.what() << "] ";
+        return false;
+    }
+}
+
+// The text of a marker written out with ordinary tokens is not the marker
+static bool test_token_marker_text_is_not_the_token(const std::string & parser) {
+    try {
+        auto out = run_token_parse({
+            {"use ", TOKEN_PLAIN}, {"<|tool", TOKEN_PLAIN}, {"_call>", TOKEN_PLAIN}, {" to call a tool", TOKEN_PLAIN},
+        }, parser);
+        return out.tool_calls.empty() && out.content == "use <|tool_call> to call a tool";
+    } catch (const std::exception & e) {
+        std::cout << "[threw: " << e.what() << "] ";
+        return false;
+    }
+}
+
+// Tokens are indexed by where their piece starts in the gated text
+static bool test_token_index_follows_gate() {
+    std::string text;
+    utf8_stream_gate gate;
+    generated_token_index index;
+    index.append(text, gate, "a", 1);
+    index.append(text, gate, "\xF0\x9F", 2);     // held by the gate
+    index.append(text, gate, "\x98\x80", 3);     // completes the emoji
+    index.append(text, gate, "\x9F", 4);         // stray byte, becomes U+FFFD
+    index.append(text, gate, "<m>", 5);
+    if (text != "a\xF0\x9F\x98\x80" + REPLACEMENT + "<m>") return false;
+
+    const auto input = index.chat_input(text);
+    std::vector<llama_token> expected(text.size(), LLAMA_TOKEN_NULL);
+    expected[0] = 1;
+    expected[1] = 3; // first byte of the emoji, not the middle of it
+    expected[5] = 4;
+    expected[8] = 5;
+    if (input.text != text || input.tokens != expected) return false;
+
+    // a stop word cut the text: the tokens past its end are gone
+    text.erase(5);
+    index.append(text, gate, "b", 6);
+    expected.assign(text.size(), LLAMA_TOKEN_NULL);
+    expected[0] = 1;
+    expected[1] = 3;
+    expected[5] = 6;
+    return index.chat_input(text).tokens == expected;
+}
+
 int main() {
     std::cout << "=== chat parse UTF-8 robustness tests ===" << std::endl;
 
@@ -545,6 +662,11 @@ int main() {
     results.run_test("token display text is always well-formed", test_token_piece_display_text());
     results.run_test("slot reuse clears generation state", test_slot_clear_generation_state());
     results.run_test("slot parseChatOutput with invalid UTF-8 byte", test_slot_toolcall_invalid_utf8(parser));
+    // token-aware parsers
+    const std::string token_parser = build_token_tool_parser();
+    results.run_test("marker token parsed by its id after save/load", test_token_marker_parsed_by_id(token_parser));
+    results.run_test("marker text from ordinary tokens is content", test_token_marker_text_is_not_the_token(token_parser));
+    results.run_test("token index follows the UTF-8 gate", test_token_index_follows_gate());
 
     results.print_summary();
     return results.passed_tests == results.total_tests ? 0 : 1;

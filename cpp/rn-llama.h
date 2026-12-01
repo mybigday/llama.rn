@@ -92,6 +92,33 @@ private:
     std::string pending;
 };
 
+// Chat parsers match the special markers of a template by token id rather than
+// by their text (common_peg_token_parser), so the id of each sampled token is
+// kept with the byte offset its piece starts at in generated_text.
+struct generated_token_index {
+    // Passes the piece of a sampled token through the gate, appends what the
+    // gate releases to `text` and returns it.
+    std::string append(std::string & text, utf8_stream_gate & gate, const std::string & piece, llama_token token);
+
+    void reset() { starts.clear(); }
+
+    // `text`, the generated text the tokens were appended to, with their ids
+    common_chat_input chat_input(const std::string & text) const;
+
+private:
+    std::vector<std::pair<size_t, llama_token>> starts;
+};
+
+// A text the parser reads before the generated one (generation prompt, prefill)
+// with the token ids the model saw for it. Tokenized once per text.
+struct prompt_chat_input {
+    // Without a vocab the text carries no token ids
+    const common_chat_input & get(const llama_vocab * vocab, const std::string & text);
+
+private:
+    common_chat_input input;
+};
+
 ggml_type kv_cache_type_from_str(const std::string & s);
 
 enum llama_flash_attn_type flash_attn_type_from_str(const std::string & s);

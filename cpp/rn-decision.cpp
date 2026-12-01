@@ -193,8 +193,6 @@ bool llama_rn_decision_profile_for(common_decision_type type, llama_rn_decision_
             if (type == COMMON_DECISION_TYPE_LFM3_D1_OMNI) {
                 p.audio_input      = true;
                 p.spoken_questions = true; // a spoken question, its instructions are an input_audio part
-            } else {
-                p.forbids_spoken   = true;
             }
             return true;
         default:
@@ -838,8 +836,8 @@ std::vector<llama_rn_decision_question> llama_rn_decision_context::parse_questio
         if (profile.strict_payload && (!decision_is_payload(instructions) || instructions == "")) {
             throw err("\"instructions\" must be non-empty text, an object or an array");
         }
-        if (profile.forbids_spoken && decision_is_spoken(instructions)) {
-            throw err("spoken instructions need a model with audio input");
+        if (!profile.spoken_questions && decision_is_spoken(instructions)) {
+            throw err("spoken instructions are only supported by lfm3-d1-omni with audio input");
         }
 
         llama_rn_decision_question question;
