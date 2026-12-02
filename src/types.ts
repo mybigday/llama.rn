@@ -233,6 +233,11 @@ export type NativeCompletionParams = {
    */
   grammar_lazy?: boolean
   /**
+   * Set when `grammar` comes from getFormattedChat, which starts at
+   * `generation_prompt`. Default: false
+   */
+  grammar_from_chat_template?: boolean
+  /**
    * Enable thinking if jinja is enabled. Default: true
    */
   enable_thinking?: boolean
@@ -270,6 +275,10 @@ export type NativeCompletionParams = {
   }>
   preserved_tokens?: Array<string>
   chat_format?: number
+  /**
+   * Default: 'none'. Falls back to 'auto' when a response format or required
+   * tool call grammar cannot accept the chat template's prompt otherwise.
+   */
   reasoning_format?: 'none' | 'auto' | 'deepseek'
   /**
    * Path to an image file to process before generating text.
@@ -867,6 +876,7 @@ export type JinjaFormattedChatResult = FormattedChatResult & {
   chat_format?: number
   grammar?: string
   grammar_lazy?: boolean
+  grammar_from_chat_template?: boolean
   grammar_triggers?: Array<{
     type: number
     value: string

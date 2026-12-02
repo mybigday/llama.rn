@@ -10,13 +10,17 @@ jest.mock('..', () => require('../../jest/mock'))
 
 Math.random = () => 0.5
 
+let llamaCompletionMock: jest.Mock
 let llamaQueueCompletionMock: jest.Mock
 
 beforeAll(async () => {
   await NativeModules.RNLlama.install()
-  llamaQueueCompletionMock = (global as typeof globalThis & {
+  const mocks = global as typeof globalThis & {
+    llamaCompletion: jest.Mock
     llamaQueueCompletion: jest.Mock
-  }).llamaQueueCompletion
+  }
+  llamaCompletionMock = mocks.llamaCompletion
+  llamaQueueCompletionMock = mocks.llamaQueueCompletion
 })
 
 test('LoRA and speculative inputs are passed through', async () => {
@@ -239,6 +243,98 @@ test('message completion passes response_format through chat formatting', async 
     }),
   )
 
+  expect(llamaCompletionMock.mock.calls.at(-1)?.[1]).toEqual(
+    expect.objectContaining({
+      grammar: 'root ::= "{}"',
+      grammar_from_chat_template: true,
+    }),
+  )
+
+  await context.release()
+  getFormattedChat.mockRestore()
+})
+
+test('a grammar written by the caller is not marked as the chat template one', async () => {
+  const context = await initLlama({
+    model: 'test.gguf',
+    n_parallel: 2,
+  })
+  const getFormattedChat = jest.spyOn(context, 'getFormattedChat')
+  const formattedResult: JinjaFormattedChatResult = {
+    type: 'jinja',
+    prompt: 'formatted prompt',
+    grammar: '',
+    grammar_from_chat_template: false,
+    generation_prompt: '<|im_start|>assistant\n',
+    has_media: false,
+    media_paths: [],
+  }
+  const params = {
+    messages: [{ role: 'user' as const, content: 'Say yes or no' }],
+    grammar: 'root ::= "yes" | "no"',
+    grammar_from_chat_template: true,
+  }
+
+  getFormattedChat.mockResolvedValueOnce(formattedResult)
+  await context.completion(params)
+  expect(llamaCompletionMock.mock.calls.at(-1)?.[1]).toEqual(
+    expect.objectContaining({
+      grammar: 'root ::= "yes" | "no"',
+      grammar_from_chat_template: false,
+    }),
+  )
+
+  getFormattedChat.mockResolvedValueOnce(formattedResult)
+  const request = await context.parallel.completion(params)
+  await request.promise
+  expect(llamaQueueCompletionMock.mock.calls.at(-1)?.[1]).toEqual(
+    expect.objectContaining({
+      grammar: 'root ::= "yes" | "no"',
+      grammar_from_chat_template: false,
+    }),
+  )
+
+  await context.release()
+  getFormattedChat.mockRestore()
+})
+
+test('a formatted chat can be passed on to a completion as it is', async () => {
+  const context = await initLlama({
+    model: 'test.gguf',
+  })
+  const getFormattedChat = jest.spyOn(context, 'getFormattedChat')
+  const formattedResult: JinjaFormattedChatResult = {
+    type: 'jinja',
+    prompt: 'formatted prompt',
+    grammar: 'root ::= "{}"',
+    grammar_from_chat_template: true,
+    generation_prompt: '<|im_start|>assistant\n',
+    has_media: false,
+    media_paths: [],
+  }
+  getFormattedChat.mockResolvedValueOnce(formattedResult)
+
+  const formatted = (await context.getFormattedChat(
+    [{ role: 'user', content: 'Extract a title' }],
+    null,
+    { jinja: true },
+  )) as JinjaFormattedChatResult
+  await context.completion({
+    prompt: formatted.prompt,
+    grammar: formatted.grammar,
+    grammar_from_chat_template: formatted.grammar_from_chat_template,
+    generation_prompt: formatted.generation_prompt,
+  })
+
+  expect(llamaCompletionMock.mock.calls.at(-1)?.[1]).toEqual(
+    expect.objectContaining({
+      prompt: 'formatted prompt',
+      grammar: 'root ::= "{}"',
+      grammar_from_chat_template: true,
+      generation_prompt: '<|im_start|>assistant\n',
+    }),
+  )
+
   await context.release()
   getFormattedChat.mockRestore()
 })
@@ -290,6 +386,13 @@ test('parallel message completion passes response_format through chat formatting
           schema,
         },
       },
+    }),
+  )
+
+  expect(llamaQueueCompletionMock.mock.calls.at(-1)?.[1]).toEqual(
+    expect.objectContaining({
+      grammar: 'root ::= "{}"',
+      grammar_from_chat_template: true,
     }),
   )
 

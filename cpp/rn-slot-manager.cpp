@@ -734,7 +734,23 @@ void llama_rn_slot_manager::process_pending_queue() {
                 slot->params = &slot->params_storage;
                 slot->post_sampling_probs = request.post_sampling_probs;
                 slot->n_min_predict = request.n_min_predict;
-                slot->ctx_sampling = common_sampler_init(parent_ctx->model, slot->params->sampling);
+                try {
+                    slot->ctx_sampling = common_sampler_init(parent_ctx->model, slot->params->sampling);
+                } catch (const std::exception & e) {
+                    // Fail this request, not the processing thread
+                    LOG_ERROR("Failed to initialize sampling for slot %d, request %d: %s",
+                              slot->id, request.request_id, e.what());
+                    slot->state = SLOT_STATE_DONE;
+                    slot->incomplete = true;
+                    slot->error_message = std::string("Failed to initialize sampling: ") + e.what();
+                    if (request.on_complete) {
+                        request.on_complete(slot);
+                    }
+                    // Not active yet: nothing else would reset it
+                    release_slot(slot);
+                    queue_requests.pop_front();
+                    continue;
+                }
 
                 // Assign state parameters
                 slot->load_state_path = request.load_state_path;

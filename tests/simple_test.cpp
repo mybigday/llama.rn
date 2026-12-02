@@ -10,6 +10,8 @@
 #include "rn-completion.h"
 #include "rn-tts.h"
 #include "common.h"
+#include "chat.h"
+#include "sampling.h"
 
 using namespace rnllama;
 
@@ -125,6 +127,121 @@ bool test_tokenization() {
         if (result.has_media) {
             std::cout << "Unexpected media flag for text-only input" << std::endl;
             return false;
+        }
+
+        return true;
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << std::endl;
+        return false;
+    } catch (...) {
+        std::cout << "Unknown exception" << std::endl;
+        return false;
+    }
+}
+
+// A response format grammar starts at the generation prompt: sampling has to
+// skip that prompt (TOOL_CALLS) and the parser has to read the reply back,
+// also when the template puts an empty thinking block there (Qwen3, SmolLM3).
+
+static bool sampler_accepts_reply(llama_model * model, common_grammar_type type,
+                                  const common_chat_params & chat, const std::string & reply) {
+    common_params_sampling sampling;
+    sampling.grammar.type = type;
+    sampling.grammar.grammar = chat.grammar;
+    sampling.generation_prompt = chat.generation_prompt;
+
+    const llama_vocab * vocab = llama_model_get_vocab(model);
+    common_sampler * sampler = nullptr;
+    bool accepted = true;
+    try {
+        sampler = common_sampler_init(model, sampling);
+        for (llama_token token : common_tokenize(vocab, reply, false, true)) {
+            common_sampler_accept(sampler, token, true);
+        }
+        common_sampler_accept(sampler, llama_vocab_eos(vocab), true);
+    } catch (const std::exception &) {
+        accepted = false;
+    }
+    if (sampler != nullptr) {
+        common_sampler_free(sampler);
+    }
+    return accepted;
+}
+
+bool test_response_format_grammar_follows_generation_prompt() {
+    try {
+        llama_rn_context ctx;
+
+        common_params params;
+        params.model.path = "../tiny-random-llama.gguf";
+        params.n_ctx = 512;
+        params.n_batch = 128;
+        params.cpuparams.n_threads = 1;
+        params.n_gpu_layers = 0;
+        params.no_kv_offload = true;
+
+        if (!ctx.loadModel(params)) {
+            return false;
+        }
+
+        const std::string chat_template =
+            "{%- for message in messages -%}"
+            "<|im_start|>{{ message.role }}\n"
+            "{%- if message.role == 'assistant' and message.reasoning_content -%}"
+            "<think>\n{{ message.reasoning_content }}\n</think>\n\n"
+            "{%- endif -%}"
+            "{{ message.content }}<|im_end|>\n"
+            "{%- endfor -%}"
+            "{%- if add_generation_prompt -%}"
+            "<|im_start|>assistant\n"
+            "{%- if enable_thinking is defined and enable_thinking is false -%}<think>\n\n</think>\n\n{%- endif -%}"
+            "{%- endif -%}";
+        const std::string messages = R"([{"role":"user","content":"Give me an object"}])";
+        const std::string json_schema =
+            R"({"type":"object","properties":{"a":{"type":"string"}},"required":["a"]})";
+        const std::string reply = R"({"a": "b"})";
+        const std::string thinking_reply = "<think>\nhm\n</think>\n\n" + reply;
+
+        for (const char * reasoning_format : {"none", "auto"}) {
+            for (bool enable_thinking : {false, true}) {
+                const std::string label = std::string("reasoning_format=") + reasoning_format +
+                    ", enable_thinking=" + (enable_thinking ? "true" : "false");
+
+                common_chat_params chat = ctx.getFormattedChatWithJinja(
+                    messages, chat_template, json_schema, "", false, "", enable_thinking, reasoning_format);
+                if (chat.grammar.empty() || chat.grammar_lazy || chat.generation_prompt.empty()) {
+                    std::cout << label << ": expected a non-lazy grammar and a generation prompt" << std::endl;
+                    return false;
+                }
+
+                if (!sampler_accepts_reply(ctx.model, COMMON_GRAMMAR_TYPE_TOOL_CALLS, chat, reply)) {
+                    std::cout << label << ": grammar rejects the reply" << std::endl;
+                    return false;
+                }
+                if (sampler_accepts_reply(ctx.model, COMMON_GRAMMAR_TYPE_USER, chat, reply)) {
+                    std::cout << label << ": a grammar that is not skipped takes the reply too" << std::endl;
+                    return false;
+                }
+
+                // 'none' only turns into 'auto' when the prompt has a thinking block
+                const bool expect_thinking = std::string(reasoning_format) == "auto" || !enable_thinking;
+                if (sampler_accepts_reply(ctx.model, COMMON_GRAMMAR_TYPE_TOOL_CALLS, chat, thinking_reply) !=
+                    (expect_thinking && enable_thinking)) {
+                    std::cout << label << ": unexpected handling of a thinking reply" << std::endl;
+                    return false;
+                }
+
+                llama_rn_context_completion completion(nullptr);
+                completion.current_chat_format = (int) chat.format;
+                completion.current_chat_parser = chat.parser.save();
+                completion.current_generation_prompt = chat.generation_prompt;
+                completion.generated_text = reply;
+                const completion_chat_output output = completion.parseChatOutput(false);
+                if (output.content != reply) {
+                    std::cout << label << ": content is '" << output.content << "'" << std::endl;
+                    return false;
+                }
+            }
         }
 
         return true;
@@ -722,6 +839,7 @@ int main() {
     // Run all tests
     results.run_test("Context Creation and Model Loading", test_context_creation_and_model_loading());
     results.run_test("Tokenization", test_tokenization());
+    results.run_test("Response Format Grammar Follows Generation Prompt", test_response_format_grammar_follows_generation_prompt());
     results.run_test("Completion", test_completion());
     results.run_test("Completion Generation Timing", test_completion_generation_timing());
     results.run_test("Completion Probabilities Reset Between Completions", test_completion_probabilities_reset_between_completions());

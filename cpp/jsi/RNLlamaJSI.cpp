@@ -354,6 +354,7 @@ namespace rnllama_jsi {
             {"chat_format", (int) chatParams.format},
             {"grammar", chatParams.grammar},
             {"grammar_lazy", chatParams.grammar_lazy},
+            {"grammar_from_chat_template", !chatParams.grammar.empty()},
             {"generation_prompt", chatParams.generation_prompt},
             {"thinking_forced_open", isThinkingForcedOpen(chatParams)},
         });

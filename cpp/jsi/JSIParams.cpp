@@ -499,17 +499,22 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
         sparams.reasoning_budget_end.clear();
         sparams.reasoning_budget_forced.clear();
 
+        // A chat template grammar starts at the generation prompt: TOOL_CALLS
+        // makes the sampler skip it. Other grammars describe the output alone.
         std::string grammar = getPropertyAsString(params, "grammar");
         if (!grammar.empty()) {
-            sparams.grammar = makeGrammar(COMMON_GRAMMAR_TYPE_USER, std::move(grammar));
+            const bool fromChatTemplate = getPropertyAsBool(params, "grammar_from_chat_template", false);
+            sparams.grammar = makeGrammar(
+                fromChatTemplate ? COMMON_GRAMMAR_TYPE_TOOL_CALLS : COMMON_GRAMMAR_TYPE_USER,
+                std::move(grammar));
         }
 
         std::string jsonSchema = getPropertyAsString(params, "json_schema");
         if (!jsonSchema.empty() && sparams.grammar.empty()) {
 #if defined(RNLLAMA_HAS_COMMON_JSON)
-            sparams.grammar = makeGrammar(COMMON_GRAMMAR_TYPE_OUTPUT_FORMAT, json_schema_to_grammar(common_json::parse(jsonSchema)));
+            sparams.grammar = makeGrammar(COMMON_GRAMMAR_TYPE_USER, json_schema_to_grammar(common_json::parse(jsonSchema)));
 #else
-            sparams.grammar = makeGrammar(COMMON_GRAMMAR_TYPE_OUTPUT_FORMAT, json_schema_to_grammar(nlohmann::ordered_json::parse(jsonSchema)));
+            sparams.grammar = makeGrammar(COMMON_GRAMMAR_TYPE_USER, json_schema_to_grammar(nlohmann::ordered_json::parse(jsonSchema)));
 #endif
         }
 

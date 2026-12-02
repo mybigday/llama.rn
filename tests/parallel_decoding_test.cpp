@@ -699,6 +699,76 @@ bool test_single_request_completion() {
     }
 }
 
+// A request whose sampler fails to initialize completes with an error
+bool test_sampling_init_failure_fails_request() {
+    try {
+        llama_rn_context ctx;
+
+        common_params params;
+        params.model.path = "../tiny-random-llama.gguf";
+        params.n_ctx = 512;
+        params.n_batch = 128;
+        params.n_parallel = 2;
+        params.cpuparams.n_threads = 1;
+        params.n_gpu_layers = 0;
+        params.no_kv_offload = true;
+        params.n_predict = 5;
+
+        if (!ctx.loadModel(params)) {
+            std::cout << "[SKIP: Model not loaded] ";
+            return true;
+        }
+
+        ctx.enableParallelMode(2, 128);
+
+        std::vector<llama_token> prompt_tokens = common_tokenize(ctx.ctx, "Hello", false);
+
+        auto queue = [&](const common_params & request_params, std::function<void(llama_rn_slot*)> on_complete) {
+            return ctx.slot_manager->queue_request(
+                request_params, prompt_tokens, std::vector<std::string>(), "Hello",
+                0, COMMON_REASONING_FORMAT_NONE, "", "", "", "", "", "", -1, -1,
+                [](const completion_token_output &) {}, on_complete);
+        };
+        auto run_until = [&](const bool & done) {
+            for (int i = 0; i < 100 && !done; i++) {
+                ctx.slot_manager->update_slots();
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+        };
+
+        common_params bad_params = params;
+        bad_params.sampling.grammar.type = COMMON_GRAMMAR_TYPE_USER;
+        bad_params.sampling.grammar.grammar = "root ::= missing-rule";
+
+        bool failed_done = false;
+        std::string failed_error;
+        if (queue(bad_params, [&](llama_rn_slot * slot) {
+                failed_done = true;
+                failed_error = slot->error_message;
+            }) < 0) {
+            return false;
+        }
+        run_until(failed_done);
+        if (!failed_done || failed_error.empty()) {
+            std::cout << "[no error reported] ";
+            return false;
+        }
+
+        bool ok_done = false;
+        std::string ok_error;
+        if (queue(params, [&](llama_rn_slot * slot) {
+                ok_done = true;
+                ok_error = slot->error_message;
+            }) < 0) {
+            return false;
+        }
+        run_until(ok_done);
+        return ok_done && ok_error.empty();
+    } catch (...) {
+        return false;
+    }
+}
+
 // Test 17: Concurrent requests completion
 bool test_concurrent_requests_completion() {
     try {
@@ -1639,6 +1709,7 @@ int main() {
 
     // Actual completion tests
     results.run_test("Single Request Completion", test_single_request_completion());
+    results.run_test("Sampling Init Failure Fails Request", test_sampling_init_failure_fails_request());
     results.run_test("Concurrent Requests Completion", test_concurrent_requests_completion());
     results.run_test("Request Cancellation", test_request_cancellation());
     results.run_test("Sequential Requests", test_sequential_requests());

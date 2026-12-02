@@ -483,6 +483,7 @@ export class LlamaContext {
           if (typeof jinjaResult.chat_format === 'number')
             nativeParams.chat_format = jinjaResult.chat_format
           if (jinjaResult.grammar) nativeParams.grammar = jinjaResult.grammar
+          nativeParams.grammar_from_chat_template = !!jinjaResult.grammar
           if (typeof jinjaResult.grammar_lazy === 'boolean')
             nativeParams.grammar_lazy = jinjaResult.grammar_lazy
           if (jinjaResult.grammar_triggers)
@@ -949,6 +950,7 @@ export class LlamaContext {
         if (typeof jinjaResult.chat_format === 'number')
           nativeParams.chat_format = jinjaResult.chat_format
         if (jinjaResult.grammar) nativeParams.grammar = jinjaResult.grammar
+        nativeParams.grammar_from_chat_template = !!jinjaResult.grammar
         if (typeof jinjaResult.grammar_lazy === 'boolean')
           nativeParams.grammar_lazy = jinjaResult.grammar_lazy
         if (jinjaResult.grammar_triggers)
