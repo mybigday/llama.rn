@@ -1,5 +1,12 @@
 
 def build_example_app
+  # The embedded Metal kernel sources (ggml-metal-embed-*.s) are gitignored and
+  # picked up by the podspec glob at pod install time. Regenerate both so a
+  # llama.cpp sync that adds a kernel can't leave the archive with undefined
+  # ggml_metallib_<kernel>_{start,end} symbols.
+  repo_root = sh("git", "rev-parse", "--show-toplevel", log: false).strip
+  sh(File.join(repo_root, "scripts/bootstrap.sh"), "metal", "pods")
+
   UI.message("Building RNLlamaExample for TestFlight")
   build_app(
     workspace: "RNLlamaExample.xcworkspace",
