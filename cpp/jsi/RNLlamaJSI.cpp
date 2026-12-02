@@ -513,20 +513,26 @@ namespace rnllama_jsi {
             }
         }
 
-        if (overrideDevices.empty() && !skipGpuDevices) {
+        if (overrideDevices.empty()) {
+            if (skipGpuDevices) {
+                // Pass a null-terminated empty list so llama.cpp does not fall back to
+                // default GPU selection (which still attaches Metal/GPU for op_offload).
+                cparams.devices = { nullptr };
+            } else {
 #if defined(__ANDROID__)
-            auto defaultDevices = getFilteredDefaultDevices();
-            if (!defaultDevices.empty()) {
-                cparams.devices = defaultDevices;
-                for (auto dev : defaultDevices) {
-                    if (dev == nullptr) continue;
-                    if (isGpuDeviceType(rnllama::backend_dev_type(dev))) {
-                        anyGpuAvailable = true;
-                        break;
+                auto defaultDevices = getFilteredDefaultDevices();
+                if (!defaultDevices.empty()) {
+                    cparams.devices = defaultDevices;
+                    for (auto dev : defaultDevices) {
+                        if (dev == nullptr) continue;
+                        if (isGpuDeviceType(rnllama::backend_dev_type(dev))) {
+                            anyGpuAvailable = true;
+                            break;
+                        }
                     }
                 }
-            }
 #endif
+            }
         }
 
         // Track backend availability when no explicit override was applied.
