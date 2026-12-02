@@ -126,6 +126,7 @@ void llama_rn_context_completion::rewind() {
     stopped_limit = false;
     stopping_word = "";
     incomplete = false;
+    utf8_extra_tokens = 0;
     n_remain = 0;
     n_past = 0;
     parent_ctx->params.sampling.n_prev = parent_ctx->n_ctx;
@@ -1058,6 +1059,7 @@ completion_token_output llama_rn_context_completion::nextTokenMTP() {
     startGenerationTiming();
 
     if (spec_pending_tokens.empty() && !refillMTPTokens()) {
+        has_next_token = false;
         return result;
     }
 
@@ -1503,13 +1505,20 @@ completion_token_output llama_rn_context_completion::doCompletion()
 
     incomplete = utf8_gate.has_pending();
 
-    if (incomplete && !has_next_token)
+    // Only extend past the n_predict budget (by up to 3 continuation bytes) to
+    // finish a split multi-byte UTF-8 sequence. Never restart after EOS,
+    // context_full, interruption, or a failed step (tok == -1).
+    const bool hit_budget = !has_next_token && n_remain == 0 &&
+        !stopped_eos && !context_full && !is_interrupted;
+    if (incomplete && hit_budget && token_with_probs.tok != -1 && utf8_extra_tokens < 3)
     {
         has_next_token = true;
+        stopped_limit = false;
         n_remain++;
+        utf8_extra_tokens++;
     }
 
-    if (!has_next_token && n_remain == 0)
+    if (!has_next_token && n_remain == 0 && !stopped_eos && !context_full && !is_interrupted)
     {
         stopped_limit = true;
     }

@@ -125,6 +125,7 @@ struct llama_rn_context_completion {
     // (see computeMessageBoundaries). Computed per loadPrompt.
     std::vector<llama_pos> boundary_ckpts;
     bool incomplete = false;
+    int utf8_extra_tokens = 0;
     bool context_full = false;
     bool truncated = false;
     bool stopped_eos = false;

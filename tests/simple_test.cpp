@@ -829,6 +829,177 @@ bool test_bench_after_completion() {
     }
 }
 
+// Incomplete UTF-8 bytes at EOS, context_full, or repeated lead bytes past
+// n_predict must not trap doCompletion() in an infinite loop, while a valid
+// split multi-byte character at the n_predict boundary still gets extended.
+bool test_incomplete_utf8_termination() {
+    try {
+        llama_rn_context ctx;
+        if (!setup_completion_context(ctx)) return false;
+
+        const llama_vocab * vocab = llama_model_get_vocab(ctx.model);
+        const llama_token eos = llama_vocab_eos(vocab);
+        const int32_t n_vocab = llama_vocab_n_tokens(vocab);
+
+        llama_token tok_c3 = LLAMA_TOKEN_NULL;
+        llama_token tok_a9 = LLAMA_TOKEN_NULL;
+        for (llama_token t = 0; t < n_vocab; ++t) {
+            if (llama_vocab_is_eog(vocab, t)) continue;
+            const std::string piece = common_token_to_piece(ctx.ctx, t);
+            if (piece == "\xC3") tok_c3 = t;
+            if (piece == "\xA9") tok_a9 = t;
+            if (tok_c3 != LLAMA_TOKEN_NULL && tok_a9 != LLAMA_TOKEN_NULL) break;
+        }
+        if (tok_c3 == LLAMA_TOKEN_NULL || tok_a9 == LLAMA_TOKEN_NULL) {
+            std::cout << "Could not find raw UTF-8 byte tokens in vocab" << std::endl;
+            return false;
+        }
+
+        std::vector<std::string> empty_media;
+
+        // 1) Incomplete lead byte followed immediately by EOS must stop on EOS
+        // instead of resetting has_next_token forever.
+        {
+            ctx.params.sampling.temp = 0.0f;
+            ctx.params.sampling.logit_bias.clear();
+            ctx.params.sampling.logit_bias.push_back({ eos, 1000.0f });
+            ctx.params.sampling.logit_bias.push_back({ tok_c3, 500.0f });
+            ctx.params.n_predict = 10;
+            ctx.n_min_predict = 1; // step 0 holds back EOS -> picks tok_c3; step 1 picks EOS
+
+            ctx.completion->rewind();
+            if (!ctx.completion->initSampling()) return false;
+            ctx.params.prompt = "Hello";
+            ctx.completion->loadPrompt(empty_media);
+            ctx.completion->beginCompletion();
+
+            int steps = 0;
+            while (ctx.completion->has_next_token && steps < 20) {
+                ctx.completion->doCompletion();
+                steps++;
+            }
+            ctx.completion->endCompletion();
+            ctx.n_min_predict = -1;
+
+            if (steps != 2 || !ctx.completion->stopped_eos || ctx.completion->stopped_limit ||
+                ctx.completion->generated_text != "\xEF\xBF\xBD") {
+                std::cout << "EOS case failed: steps=" << steps
+                          << " eos=" << ctx.completion->stopped_eos
+                          << " limit=" << ctx.completion->stopped_limit << std::endl;
+                return false;
+            }
+        }
+
+        // 2) Split UTF-8 character at n_predict=1 extends by 1 token to finish "é".
+        {
+            ctx.params.sampling.temp = 0.0f;
+            ctx.params.sampling.penalty_present = 100.0f;
+            ctx.params.sampling.penalty_last_n = 8;
+            ctx.params.sampling.logit_bias.clear();
+            ctx.params.sampling.logit_bias.push_back({ tok_c3, 50.0f });
+            ctx.params.sampling.logit_bias.push_back({ tok_a9, 40.0f });
+            ctx.params.sampling.logit_bias.push_back({ eos, -INFINITY });
+            ctx.params.n_predict = 1;
+
+            ctx.completion->rewind();
+            if (!ctx.completion->initSampling()) return false;
+            ctx.params.prompt = "Hello";
+            ctx.completion->loadPrompt(empty_media);
+            ctx.completion->beginCompletion();
+
+            int steps = 0;
+            while (ctx.completion->has_next_token && steps < 20) {
+                ctx.completion->doCompletion();
+                steps++;
+            }
+            ctx.completion->endCompletion();
+            ctx.params.sampling.penalty_present = 0.0f;
+
+            if (steps != 2 || !ctx.completion->stopped_limit ||
+                ctx.completion->generated_text != "\xC3\xA9") {
+                std::cout << "Extension case failed: steps=" << steps
+                          << " limit=" << ctx.completion->stopped_limit
+                          << " text_len=" << ctx.completion->generated_text.size() << std::endl;
+                return false;
+            }
+        }
+
+        // 3) Repeated lead bytes past n_predict=1 cap at 3 extra tokens (4 total).
+        {
+            ctx.params.sampling.temp = 0.0f;
+            ctx.params.sampling.logit_bias.clear();
+            ctx.params.sampling.logit_bias.push_back({ tok_c3, 1000.0f });
+            ctx.params.sampling.logit_bias.push_back({ eos, -INFINITY });
+            ctx.params.n_predict = 1;
+
+            ctx.completion->rewind();
+            if (!ctx.completion->initSampling()) return false;
+            ctx.params.prompt = "Hello";
+            ctx.completion->loadPrompt(empty_media);
+            ctx.completion->beginCompletion();
+
+            int steps = 0;
+            while (ctx.completion->has_next_token && steps < 20) {
+                ctx.completion->doCompletion();
+                steps++;
+            }
+            ctx.completion->endCompletion();
+
+            if (steps != 4 || !ctx.completion->stopped_limit) {
+                std::cout << "Cap case failed: steps=" << steps
+                          << " limit=" << ctx.completion->stopped_limit << std::endl;
+                return false;
+            }
+        }
+
+        // 4) Incomplete lead byte when hitting context_full must stop instead of spinning.
+        {
+            llama_rn_context small_ctx;
+            common_params params;
+            params.model.path = "../tiny-random-llama.gguf";
+            params.n_ctx = 16;
+            params.n_batch = 16;
+            params.cpuparams.n_threads = 1;
+            params.n_gpu_layers = 0;
+            params.no_kv_offload = true;
+            params.ctx_shift = false;
+            if (!small_ctx.loadModel(params)) return false;
+
+            small_ctx.params.sampling.temp = 0.0f;
+            small_ctx.params.sampling.logit_bias.clear();
+            small_ctx.params.sampling.logit_bias.push_back({ tok_c3, 1000.0f });
+            small_ctx.params.sampling.logit_bias.push_back({ eos, -INFINITY });
+            small_ctx.params.n_predict = 64;
+
+            small_ctx.completion->rewind();
+            if (!small_ctx.completion->initSampling()) return false;
+            small_ctx.params.prompt = "Hello";
+            small_ctx.completion->loadPrompt(empty_media);
+            small_ctx.completion->beginCompletion();
+
+            int steps = 0;
+            while (small_ctx.completion->has_next_token && steps < 64) {
+                small_ctx.completion->doCompletion();
+                steps++;
+            }
+            small_ctx.completion->endCompletion();
+
+            if (!small_ctx.completion->context_full || small_ctx.completion->stopped_limit ||
+                steps >= 64) {
+                std::cout << "context_full case failed: steps=" << steps
+                          << " context_full=" << small_ctx.completion->context_full
+                          << " limit=" << small_ctx.completion->stopped_limit << std::endl;
+                return false;
+            }
+        }
+
+        return true;
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << std::endl;
+        return false;
+    }
+}
+
 int main() {
     std::cout << "Starting rnllama API tests..." << std::endl;
     std::cout << "Using test model: ../tiny-random-llama.gguf" << std::endl;
@@ -852,6 +1023,7 @@ int main() {
     results.run_test("draft-simple Rejects Hybrid", test_draft_simple_rejects_hybrid());
     results.run_test("Draft Init Failure Keeps Cache Consistent", test_draft_init_failure_keeps_cache_consistent());
     results.run_test("Bench After Completion", test_bench_after_completion());
+    results.run_test("Incomplete UTF-8 Termination", test_incomplete_utf8_termination());
 
     // Print summary
     results.print_summary();
