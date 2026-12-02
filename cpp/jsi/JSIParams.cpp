@@ -353,20 +353,33 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
             cparams.chat_template = chatTemplate;
         }
 
-        bool useMmap = cparams.load_mode == LLAMA_LOAD_MODE_MMAP ||
-            cparams.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
-        bool useMlock = cparams.load_mode == LLAMA_LOAD_MODE_MLOCK ||
-            cparams.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
-        useMlock = getPropertyAsBool(params, "use_mlock", useMlock);
-        useMmap = getPropertyAsBool(params, "use_mmap", useMmap);
-        if (useMmap && useMlock) {
-            cparams.load_mode = LLAMA_LOAD_MODE_MMAP_MLOCK;
-        } else if (useMmap) {
-            cparams.load_mode = LLAMA_LOAD_MODE_MMAP;
-        } else if (useMlock) {
-            cparams.load_mode = LLAMA_LOAD_MODE_MLOCK;
-        } else {
-            cparams.load_mode = LLAMA_LOAD_MODE_NONE;
+        const json* mmapVal = findProperty(params, "use_mmap");
+        const json* mlockVal = findProperty(params, "use_mlock");
+        const bool hasUseMmap = mmapVal != nullptr && mmapVal->is_boolean();
+        const bool hasUseMlock = mlockVal != nullptr && mlockVal->is_boolean();
+        if (hasUseMmap || hasUseMlock) {
+            bool useMmap = cparams.load_mode == LLAMA_LOAD_MODE_AUTO ||
+                cparams.load_mode == LLAMA_LOAD_MODE_MMAP ||
+                cparams.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
+            bool useMlock = cparams.load_mode == LLAMA_LOAD_MODE_MLOCK ||
+                cparams.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
+            if (hasUseMmap) {
+                useMmap = mmapVal->get<bool>();
+            }
+            if (hasUseMlock) {
+                useMlock = mlockVal->get<bool>();
+            }
+            if (!hasUseMmap && !useMlock && cparams.load_mode == LLAMA_LOAD_MODE_AUTO) {
+                cparams.load_mode = LLAMA_LOAD_MODE_AUTO;
+            } else if (useMmap && useMlock) {
+                cparams.load_mode = LLAMA_LOAD_MODE_MMAP_MLOCK;
+            } else if (useMmap) {
+                cparams.load_mode = LLAMA_LOAD_MODE_MMAP;
+            } else if (useMlock) {
+                cparams.load_mode = LLAMA_LOAD_MODE_MLOCK;
+            } else {
+                cparams.load_mode = LLAMA_LOAD_MODE_NONE;
+            }
         }
         cparams.no_extra_bufts = getPropertyAsBool(params, "no_extra_bufts", cparams.no_extra_bufts);
 
