@@ -3,8 +3,8 @@
 #include <cstdio>
 #include <string>
 
-int LLAMA_BUILD_NUMBER = 13023;
-char const * LLAMA_COMMIT = "7258196";
+int LLAMA_BUILD_NUMBER = 13041;
+char const * LLAMA_COMMIT = "56354d9";
 char const * LLAMA_COMPILER = "unknown";
 char const * LLAMA_BUILD_TARGET = "unknown";
 
