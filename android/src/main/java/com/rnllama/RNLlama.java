@@ -165,6 +165,7 @@ public class RNLlama {
       String htpLibPath = htpDir.getAbsolutePath();
       android.system.Os.setenv("ADSP_LIBRARY_PATH", htpLibPath, true);
       android.system.Os.setenv("GGML_HEXAGON_DEVICES", "16", true);
+      android.system.Os.setenv("GGML_HEXAGON_HOSTBUF", "0", false);
       Log.d(NAME, "Set ADSP_LIBRARY_PATH=" + htpLibPath);
     } catch (Exception e) {
       Log.w(NAME, "Failed to set ADSP_LIBRARY_PATH", e);

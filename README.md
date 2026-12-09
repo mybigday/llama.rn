@@ -72,6 +72,7 @@ By default, `llama.rn` will use pre-built libraries for Android. If you want to 
 - Confirm the target device has HTP (Hexagon Tensor Processor), Qualcomm SM8450+ (8 gen 1 or newer) devices are currently supported & tested).
 - Add `<uses-native-library android:name="libcdsprpc.so" android:required="false" />` to your app manifest so the loader can be loaded at runtime.
 - Add param `devices: ['HTP0']` (or `HTP*` for all HTP sessions) to use HTP devices.
+- llama.rn sets `GGML_HEXAGON_HOSTBUF=0` unless your app already set it. When it is on, CPU-side weights go to the HTP host buffer even without `devices: ['HTP0']`. On an SM8550 that cut CPU decode from about 20 to 12 tok/s and made Gemma 4 E2B fail to load on HTP. To turn it on anyway, call `Os.setenv("GGML_HEXAGON_HOSTBUF", "1", true)` before llama.rn loads.
 - Configure `n_gpu_layers` (> 0) when calling `initLlama` to offload layers to the GPU. The native result exposes `gpu`, `reasonNoGPU`, `devices`, so you can confirm runtime behaviour.
 
 #### Expo
