@@ -735,6 +735,7 @@ ___
 | `is_model_asset?` | `boolean` | - |
 | `is_model_draft_asset?` | `boolean` | - |
 | `kv_unified?` | `boolean` | Use a unified buffer across the input sequences when computing the attention. Try to disable when n_seq_max > 1 for improved performance when the sequences do not share a large prefix. |
+| `lazy_mode?` | ``"on"`` \| ``"auto"`` \| ``"off"`` | Read tensors llama.cpp marks lazy (e.g. Gemma 4 per-layer embeddings) from the file on demand. 'auto' (llama.cpp default) does it only for tensors over 4 GiB. Default: 'auto' |
 | `lora?` | `string` | Single LoRA adapter path |
 | `lora_list?` | { `path`: `string` ; `scaled?`: `number`  }[] | LoRA adapter list |
 | `lora_scaled?` | `number` | Single LoRA adapter scale |

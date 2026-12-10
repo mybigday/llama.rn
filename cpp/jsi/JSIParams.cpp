@@ -381,6 +381,12 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
                 cparams.load_mode = LLAMA_LOAD_MODE_NONE;
             }
         }
+        if (hasProperty(params, "lazy_mode")) {
+            std::string lazyMode = getPropertyAsString(params, "lazy_mode");
+            cparams.lazy_mode = lazyMode == "on"  ? LLAMA_LAZY_MODE_ON :
+                                lazyMode == "off" ? LLAMA_LAZY_MODE_OFF :
+                                                    LLAMA_LAZY_MODE_AUTO;
+        }
         cparams.no_extra_bufts = getPropertyAsBool(params, "no_extra_bufts", cparams.no_extra_bufts);
 
         if (hasProperty(params, "flash_attn")) {
