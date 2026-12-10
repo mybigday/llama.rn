@@ -2,8 +2,8 @@ Fix the decode KQ GQA image kernels (ratio 4 and 8, head dim 128) on older Adren
 (E031.38, Adreno 730): the last sub_group_shuffle_xor of the row reduction returned 0 when its only
 use was under `if (lane_q == 0)`. Compilers without cl_khr_subgroup_shuffle keep the row sums with
 a select and store after the loop; the others compile the original code (#386, ggml-org/llama.cpp#29081).
---- a/ggml/src/ggml-opencl/kernels/mul_mv_f16_f32_l4.cl
-+++ b/ggml/src/ggml-opencl/kernels/mul_mv_f16_f32_l4.cl
+--- a/ggml/src/ggml-opencl/kernels/mul_mm_f16_f32_attn_adreno.cl
++++ b/ggml/src/ggml-opencl/kernels/mul_mm_f16_f32_attn_adreno.cl
 @@ -28,6 +28,12 @@
  // name, so calling it is an implicit declaration and the program fails to build.
  // Route it to the qcom builtin.
@@ -16,21 +16,21 @@ a select and store after the loop; the others compile the original code (#386, g
 +#define GQA_IMG_SELECT_STORE 1
  #endif
  
- // Assumes row size (ne00) is a multiple of 4
-@@ -898,6 +904,12 @@
-     const int pitch_px_n13  = (int)(nb03 >> 4);
+ #define N_K_ROWS_GQA   16
+@@ -96,6 +102,12 @@
  
      const int head_px_base = i02 * pitch_px_head + (i03 / r3) * pitch_px_n13;
-+
+ 
 +#ifdef GQA_IMG_SELECT_STORE
 +    // each lane keeps rows lane_q and lane_q + LANES_PER_QH
 +    float out0 = 0.0f;
 +    float out1 = 0.0f;
 +#endif
- 
++
      #pragma unroll
      for (int dr = 0; dr < N_K_ROWS_GQA; ++dr) {
-@@ -926,11 +938,22 @@
+         const int r0 = r0_base + dr;
+@@ -123,11 +135,22 @@
          sumf += sub_group_shuffle_xor(sumf, 2);
          sumf += sub_group_shuffle_xor(sumf, 1);
  
@@ -53,7 +53,7 @@ a select and store after the loop; the others compile the original code (#386, g
  }
  
  #ifdef ADRENO_GPU
-@@ -1106,6 +1129,11 @@
+@@ -303,6 +326,11 @@
      const int pitch_px_n13  = (int)(nb03 >> 4);
  
      const int head_px_base = i02 * pitch_px_head + (i03 / r3) * pitch_px_n13;
@@ -65,7 +65,7 @@ a select and store after the loop; the others compile the original code (#386, g
  
      #pragma unroll
      for (int dr = 0; dr < N_K_ROWS_GQA_R4; ++dr) {
-@@ -1133,11 +1161,20 @@
+@@ -330,11 +358,20 @@
          sumf += sub_group_shuffle_xor(sumf, 2);
          sumf += sub_group_shuffle_xor(sumf, 1);
  
