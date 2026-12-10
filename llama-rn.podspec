@@ -102,6 +102,13 @@ Pod::Spec.new do |s|
     "OTHER_CPLUSPLUSFLAGS" => base_optimizer_flags + " -std=c++20",
     "HEADER_SEARCH_PATHS" => header_search_paths.join(" ")
   }
+  if ENV["RNLLAMA_BUILD_FROM_SOURCE"] == "1"
+    # ggml-cpu/arch/<arm|x86> hold the SIMD kernels of one architecture each and
+    # define the same functions: compile only the one of the slice being built,
+    # as the CMake builds do (RNLLAMA_GGML_CPU_ARCH_DIR).
+    pod_target_xcconfig["EXCLUDED_SOURCE_FILE_NAMES[arch=arm64]"] = "*/ggml-cpu/arch/x86/*"
+    pod_target_xcconfig["EXCLUDED_SOURCE_FILE_NAMES[arch=x86_64]"] = "*/ggml-cpu/arch/arm/*"
+  end
   s.pod_target_xcconfig = pod_target_xcconfig
 
   s.dependency "React-callinvoker"
