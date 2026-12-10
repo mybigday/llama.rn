@@ -11,8 +11,8 @@
 //
 // The blobs ported from, checked by scripts/sync-vendor.sh: when upstream changes
 // them, carry the change over and update these lines.
-// upstream-blob: tools/server/server-decision.cpp 32eeec3610105f0fd5dc83661a02491150a4cd9b
-// upstream-blob: tools/server/server-decision.h 175aa46ebac3d317a204bced67ef084bb9b2fb9f
+// upstream-blob: tools/server/server-decision.cpp bfe4b4ab7c579ac6d8bfe917d7a8207167403fe4
+// upstream-blob: tools/server/server-decision.h a02c7b9eed1a2f886bff675cc189b97bc7bf90c1
 //
 // The functions keep upstream's names and split so that an upstream change can
 // be carried over function by function. What differs:
@@ -27,6 +27,9 @@
 //     task queue and its shared-prefix grouping are not ported
 //   - lfm3-d1 reading up to 16 questions in one pass (set_size(), fill_task_set(),
 //     b12887) is not ported: every question keeps its own prompt
+//   - cloudflare-clef-omni (b13002: its type, the "audio" alias of "files" and
+//     decision_order_media() grouping the media of a joint prompt by kind) is not
+//     ported: the model is reported as an unsupported decision type
 //   - parse_questions() is not told whether the model has an audio encoder: a spoken
 //     question to lfm3-d1-omni without one is rejected when its prompt is built
 //   - the media of a prompt that is read from the embeddings output (clef, lfm2-d1-omni)
@@ -68,7 +71,7 @@ enum llama_rn_decision_readout {
     LLAMA_RN_DECISION_READOUT_LABEL_LOGITS, // logits of one label token per option, at the last prompt token
     LLAMA_RN_DECISION_READOUT_MARKER_EMBD,  // embeddings[column] at one marker token per option, column = question type
     LLAMA_RN_DECISION_READOUT_POINTER,      // scaled dot of the last token's query and the key at each option's marker
-    LLAMA_RN_DECISION_READOUT_JOINT,        // all questions in one prompt, the head writes option i's score in row i
+    LLAMA_RN_DECISION_READOUT_JOINT,        // all questions in one prompt, the head writes one score per option span
     LLAMA_RN_DECISION_READOUT_POOLED,       // one prompt, the pooled embeddings output holds one score per class
     // system_one (legacy) readouts
     LLAMA_RN_DECISION_READOUT_LETTER_SLOTS, // all questions in one prompt, label logits at the end of each question's segment
@@ -205,18 +208,19 @@ struct llama_rn_decision_prompt {
     int32_t                  column  = 0;
     int32_t                  pointer = -1; // POINTER: prompt position of the query
 
-    std::vector<int32_t> order;    // JOINT: one llama_decision_order per token
-    int32_t              n_scores = 0; // JOINT: rows the head writes; POOLED: values the pooled output holds
+    std::vector<int32_t> span;       // JOINT: span id of each token, 0 if none, see llama_batch_ext_set_pool_span()
+    std::vector<int32_t> span_types; // JOINT: llama_pool_span_type of span k at index k - 1
+    int32_t              n_scores = 0; // POOLED: values the pooled output holds
 
     bool no_prefix_cache = false; // the sequence is cleared before this prompt, whatever it holds
 
     bool need_embd() const {
-        return !markers.empty() || !order.empty() || pooled;
+        return !markers.empty() || !span.empty() || pooled;
     }
 
     // first prompt position that is read, -1 if only the last token is
     int32_t pos_first() const {
-        if (!order.empty() || pooled) {
+        if (!span.empty() || pooled) {
             return 0;
         }
         if (!slots.empty()) {
