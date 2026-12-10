@@ -2,10 +2,9 @@ The OpenCL buffer type reads dev_ctx->backend_ctx in get_alignment / get_max_siz
 which is only set once a backend (or alloc_buffer) has run ggml_cl_init. mtmd now
 allocates the mmproj tensors from ggml_backend_dev_buffer_type() before creating a
 backend (mtmd-model.cpp), which crashed on Adreno with a null backend_ctx.
-
 --- a/ggml/src/ggml-opencl/ggml-opencl.cpp
 +++ b/ggml/src/ggml-opencl/ggml-opencl.cpp
-@@ -17553,15 +17553,14 @@
+@@ -2098,15 +2098,14 @@
  }
  
  static size_t ggml_backend_opencl_buffer_type_get_alignment(ggml_backend_buffer_type_t buffer_type) {

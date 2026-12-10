@@ -80,6 +80,12 @@ file(GLOB _metal_asm CONFIGURE_DEPENDS ${_ggml}/ggml-metal/*.s)
 set_source_files_properties(${_metal_asm} PROPERTIES LANGUAGE ASM)
 file(GLOB RNLLAMA_GGML_BLAS_SOURCES CONFIGURE_DEPENDS ${_ggml}/ggml-blas/*.cpp)
 set(RNLLAMA_GGML_OPENCL_DIR  "${_ggml}/ggml-opencl")
+# Host side of the OpenCL backend, one file per operation under ops/. Globbed
+# so a file upstream adds is not left out of the link.
+file(GLOB RNLLAMA_GGML_OPENCL_SOURCES CONFIGURE_DEPENDS
+    ${_ggml}/ggml-opencl/*.cpp
+    ${_ggml}/ggml-opencl/ops/*.cpp
+)
 set(RNLLAMA_GGML_HEXAGON_DIR "${_ggml}/ggml-hexagon")
 # Host side of the Hexagon backend (the DSP side under htp/ is built by
 # scripts/build-hexagon-htp.sh). Globbed so a file upstream adds is not left
