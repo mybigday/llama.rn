@@ -239,7 +239,7 @@ function(build_rnllama_library target_name arch cpu_flags)
         target_include_directories(${variant_objects} PRIVATE ${RNLLAMA_OPENCL_HEADERS_DIR})
 
         # Discover kernels from the vendor tree so upstream additions do not leave
-        # ggml-opencl.cpp including headers that our Android build never generates.
+        # the backend including headers that our Android build never generates.
         set(GGML_OPENCL_KERNEL_DIR ${RNLLAMA_GGML_OPENCL_DIR}/kernels)
         file(GLOB GGML_OPENCL_KERNEL_SOURCES CONFIGURE_DEPENDS
             "${GGML_OPENCL_KERNEL_DIR}/*.cl"
@@ -276,8 +276,7 @@ function(build_rnllama_library target_name arch cpu_flags)
 
         target_include_directories(${variant_objects} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
         target_sources(${variant_objects} PRIVATE
-            ${RNLLAMA_GGML_OPENCL_DIR}/ggml-opencl.cpp
-            ${RNLLAMA_GGML_OPENCL_DIR}/cl-program-cache.cpp
+            ${RNLLAMA_GGML_OPENCL_SOURCES}
             ${GGML_OPENCL_KERNEL_HEADERS}
         )
         target_compile_options(${variant_objects} PRIVATE
