@@ -1424,7 +1424,8 @@ namespace rnllama_jsi {
                         throw std::runtime_error("Parallel mode not enabled");
                     }
 
-                    auto tokenizeResult = ctx->tokenize(cparams.prompt, mediaPaths);
+                    // Tokenize as the single completion does, so the prompt keeps its BOS
+                    auto tokenizeResult = ctx->tokenize(cparams.prompt, mediaPaths, /* add_special= */ true);
                     std::vector<llama_token> tokens = tokenizeResult.tokens;
 
                     auto tokenCallback = [contextId, callInvoker, ctx, runtimePtr](const rnllama::completion_token_output& token) {
