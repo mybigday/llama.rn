@@ -943,7 +943,7 @@ std::string llama_rn_context::getFormattedChat(
     }
 }
 
-llama_rn_tokenize_result llama_rn_context::tokenize(const std::string &text, const std::vector<std::string> &media_paths) {
+llama_rn_tokenize_result llama_rn_context::tokenize(const std::string &text, const std::vector<std::string> &media_paths, bool add_special) {
   if (media_paths.size() > 0) {
       if (!isMultimodalEnabled()) {
           throw std::runtime_error("Multimodal is not enabled but media paths are provided");
@@ -958,8 +958,12 @@ llama_rn_tokenize_result llama_rn_context::tokenize(const std::string &text, con
       tokenize_result.chunk_pos_media = result.chunk_pos_media;
       return tokenize_result;
   }
+  if (add_special) {
+      // Same rule as loadPrompt
+      add_special = llama_vocab_get_add_bos(llama_model_get_vocab(model)) || llama_model_has_encoder(model);
+  }
   std::vector<llama_token> text_tokens;
-  text_tokens = common_tokenize(ctx, text, /* add_special= */ false, /* parse_special= */ true);
+  text_tokens = common_tokenize(ctx, text, add_special, /* parse_special= */ true);
   llama_rn_tokenize_result tokenize_result;
   tokenize_result.tokens = text_tokens;
   tokenize_result.has_media = false;
