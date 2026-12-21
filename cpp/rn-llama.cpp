@@ -1046,10 +1046,9 @@ llama_rn_context::asr_capabilities llama_rn_context::getASRCapabilities() const 
         throw std::runtime_error("Multimodal audio is not enabled, initialize it with an audio projector");
     }
     asr_capabilities cap;
-    cap.encoder_decoder = llama_model_has_encoder(model) && llama_model_has_decoder(model);
     // A decoder-only model takes any number of audio chunks; an encoder-decoder
     // one rejects audio the projector splits (see processMedia).
-    if (cap.encoder_decoder) {
+    if (llama_model_has_encoder(model) && llama_model_has_decoder(model)) {
         cap.max_segment_seconds = std::max(0, mtmd_get_audio_chunk_len(mtmd_wrapper->mtmd_ctx));
     }
     return cap;

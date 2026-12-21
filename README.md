@@ -405,11 +405,13 @@ console.log('Transcript:', result.content.trim())
 console.log('Info:', result.reasoning_content)
 ```
 
-Encoder-decoder models (Cohere Transcribe) run on a single parallel slot and take at most `maxSegmentSeconds` of audio per request (35 s for Cohere Transcribe). Longer audio is rejected, so split it first:
+Some models take at most `maxSegmentSeconds` of audio per request (35 s for Cohere Transcribe, 0 means no limit). Longer audio is rejected, so split it first:
 
 ```js
-const { encoderDecoder, maxSegmentSeconds } = await context.getASRCapabilities()
+const { maxSegmentSeconds } = await context.getASRCapabilities()
 ```
+
+Encoder-decoder models such as Cohere Transcribe also run on a single parallel slot.
 
 #### Video Processing
 

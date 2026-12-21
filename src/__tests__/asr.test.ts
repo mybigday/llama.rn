@@ -83,7 +83,6 @@ it('puts the instruction before the audio unless the preset says media_first', a
 
 it('reports ASR capabilities', async () => {
   expect(await ctx.getASRCapabilities()).toEqual({
-    encoderDecoder: false,
     maxSegmentSeconds: 0,
   })
 })

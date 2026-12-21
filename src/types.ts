@@ -906,14 +906,9 @@ export type JinjaFormattedChatResult = FormattedChatResult & {
  */
 export type ASRCapabilities = {
   /**
-   * An encoder-decoder model (e.g. Cohere Transcribe): it runs on one
-   * parallel slot and takes at most `maxSegmentSeconds` of audio per request.
-   */
-  encoderDecoder: boolean
-  /**
    * Longest audio, in seconds, one request takes; longer audio is rejected
-   * and is the caller's to split. 0 when any length works (decoder-only
-   * models such as Qwen3-ASR split long audio themselves).
+   * and is the caller's to split. 0 when any length works (e.g. Qwen3-ASR;
+   * Cohere Transcribe takes 35 s).
    */
   maxSegmentSeconds: number
 }

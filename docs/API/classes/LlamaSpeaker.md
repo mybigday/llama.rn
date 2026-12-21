@@ -35,7 +35,7 @@
 
 #### Defined in
 
-[index.ts:455](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L455)
+[index.ts:455](https://github.com/mybigday/llama.rn/blob/0661634f/src/index.ts#L455)
 
 ## Properties
 
@@ -45,7 +45,7 @@
 
 #### Defined in
 
-[index.ts:453](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L453)
+[index.ts:453](https://github.com/mybigday/llama.rn/blob/0661634f/src/index.ts#L453)
 
 ___
 
@@ -55,7 +55,7 @@ ___
 
 #### Defined in
 
-[index.ts:451](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L451)
+[index.ts:451](https://github.com/mybigday/llama.rn/blob/0661634f/src/index.ts#L451)
 
 ___
 
@@ -65,7 +65,7 @@ ___
 
 #### Defined in
 
-[index.ts:449](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L449)
+[index.ts:449](https://github.com/mybigday/llama.rn/blob/0661634f/src/index.ts#L449)
 
 ## Methods
 
@@ -79,4 +79,4 @@ ___
 
 #### Defined in
 
-[index.ts:461](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L461)
+[index.ts:461](https://github.com/mybigday/llama.rn/blob/0661634f/src/index.ts#L461)

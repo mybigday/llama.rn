@@ -996,7 +996,6 @@ namespace rnllama_jsi {
                     auto ctx = getContextOrThrow(contextId);
                     const auto cap = ctx->getASRCapabilities();
                     json res = json::object({
-                        {"encoderDecoder", cap.encoder_decoder},
                         {"maxSegmentSeconds", cap.max_segment_seconds},
                     });
                     return [res](jsi::Runtime& rt) {

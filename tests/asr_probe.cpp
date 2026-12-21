@@ -60,8 +60,7 @@ int main(int argc, char ** argv) {
     }
     const auto cap = ctx.getASRCapabilities();
     // getFormattedChat() in JS formats with jinja only when this is true
-    std::printf("[asr] enc_dec=%d max_segment_seconds=%d jinja_default=%d\n", (int) cap.encoder_decoder,
-                cap.max_segment_seconds, (int) ctx.validateModelChatTemplate(true, nullptr));
+    std::printf("[asr] max_segment_seconds=%d jinja_default=%d\n", cap.max_segment_seconds, (int) ctx.validateModelChatTemplate(true, nullptr));
     if (parallel) ctx.enableParallelMode(1, 512);
 
     for (const auto & audio : audios) {

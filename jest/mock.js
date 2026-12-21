@@ -265,7 +265,7 @@ if (!NativeModules.RNLlama) {
     )
     setGlobal(
       'llamaGetASRCapabilities',
-      jest.fn(async () => ({ encoderDecoder: false, maxSegmentSeconds: 0 })),
+      jest.fn(async () => ({ maxSegmentSeconds: 0 })),
     )
     setGlobal(
       'llamaGetASRPrompt',

@@ -247,7 +247,6 @@ struct llama_rn_context {
 
     // Speech-to-text through an audio projector, see getFormattedASRCompletion() in src/index.ts
     struct asr_capabilities {
-        bool encoder_decoder = false; // one audio chunk per request (e.g. Cohere Transcribe)
         int max_segment_seconds = 0;  // longest audio one request takes, 0 if any length works
     };
     struct asr_prompt {
