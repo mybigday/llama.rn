@@ -1,0 +1,11 @@
+moshi.cpp uses llama_kv_cache without including its header; upstream's build
+only gets it transitively. Drop once upstream adds the include.
+
+--- a/src/models/moshi.cpp
++++ b/src/models/moshi.cpp
+@@ -1,4 +1,5 @@
+ #include "models.h"
++#include "llama-kv-cache.h"
+ 
+ // backbone of the Moshi family (e.g. Hibiki): one position per audio frame, the input rows (text + audio codes)
+ // are built by mtmd, the head predicts the next text token. Every layer attends to the same sliding window, see create_memory().

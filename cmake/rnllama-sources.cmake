@@ -36,7 +36,7 @@ set(RNLLAMA_INCLUDE_DIRS
     ${_llama}                                   # llama-impl.h, llama-model.h
     ${_ggml}/ggml-cpu                           # ggml-cpu/amx includes its siblings bare
     ${_mtmd}
-    ${_vendor}                                  # nlohmann/, hash/, miniaudio/, stb/
+    ${_vendor}                                  # nlohmann/, hash/, miniaudio/, wuffs/
     ${_vendor}/hash                             # sha256.c includes rotate-bits/ bare
     ${_codec}/include
     ${_codec}/common
@@ -110,11 +110,16 @@ list(FILTER RNLLAMA_COMMON_SOURCES EXCLUDE REGEX
     "/(arg|console|debug|download|file-lock|hf-cache|imatrix-loader|llguidance|preset|subproc)\.cpp$")
 # tools/mtmd/debug is the mtmd debug CLI.
 file(GLOB RNLLAMA_MTMD_SOURCES   CONFIGURE_DEPENDS ${_mtmd}/*.cpp ${_mtmd}/models/*.cpp)
-# mtmd hashes media inputs with the vendored SHA-256 helper.
+# mtmd hashes media inputs with the vendored SHA-256 helper and decodes images
+# with Wuffs (wuffs-v0.4-impl.c compiles the single-file wuffs-v0.4.c).
 set(RNLLAMA_VENDOR_SOURCES
     ${_vendor}/hash/hash.cpp
     ${_vendor}/hash/sha256/sha256.c
+    ${_vendor}/wuffs/wuffs-image.c
+    ${_vendor}/wuffs/wuffs-v0.4-impl.c
 )
+# Third-party code, warnings off as in upstream's vendor/wuffs/CMakeLists.txt.
+set_source_files_properties(${_vendor}/wuffs/wuffs-v0.4-impl.c PROPERTIES COMPILE_OPTIONS -w)
 
 # --- codec.cpp ----------------------------------------------------------------
 file(GLOB RNLLAMA_CODEC_SOURCES CONFIGURE_DEPENDS

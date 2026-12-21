@@ -6,7 +6,7 @@ enum), our entry goes at the head of it: an entry at the tail collides with
 every upstream addition and the patch stops applying.
 --- a/src/llama-arch.cpp
 +++ b/src/llama-arch.cpp
-@@ -176,6 +176,8 @@
+@@ -182,6 +182,8 @@
      { LLM_ARCH_GLM5_NEXT,        "glm5-next"        },
      { LLM_ARCH_TALKIE,           "talkie"           },
      { LLM_ARCH_MELLUM,           "mellum"           },
@@ -15,7 +15,7 @@ every upstream addition and the patch stops applying.
      { LLM_ARCH_NANBEIGE,         "nanbeige"         },
      { LLM_ARCH_QWEN3TTS,         "qwen3tts"         },
      { LLM_ARCH_POCKETTTS,        "pockettts"        },
-@@ -211,6 +213,12 @@
+@@ -219,6 +221,12 @@
      { LLM_KV_GENERAL_SAMPLING_MIROSTAT,              "general.sampling.mirostat"             },
      { LLM_KV_GENERAL_SAMPLING_MIROSTAT_TAU,          "general.sampling.mirostat_tau"         },
      { LLM_KV_GENERAL_SAMPLING_MIROSTAT_ETA,          "general.sampling.mirostat_eta"         },
@@ -28,10 +28,10 @@ every upstream addition and the patch stops applying.
      { LLM_KV_GENERAL_NAME,                           "general.name"                          },
      { LLM_KV_GENERAL_AUTHOR,                         "general.author"                        },
      { LLM_KV_GENERAL_VERSION,                        "general.version"                       },
-@@ -916,6 +924,11 @@
-     { LLM_TENSOR_MASKED_EMBD_ORDERING,                   "masked_embd_ordering" },
+@@ -936,6 +944,11 @@
      { LLM_TENSOR_FC,                                     "fc" },
      { LLM_TENSOR_D2T,                                    "d2t" },
+     { LLM_TENSOR_FC_NORM,                                "fc_norm" },
 +    { LLM_TENSOR_INP_PROJ,                               "inp_proj" },
 +    { LLM_TENSOR_INP_NORM,                               "inp_norm" },
 +    { LLM_TENSOR_ATTN_POS,                               "blk.%d.attn_pos" },
@@ -40,7 +40,7 @@ every upstream addition and the patch stops applying.
      { LLM_TENSOR_DSPARK_MARKOV_W1,                       "markov_w1" },
      { LLM_TENSOR_DSPARK_MARKOV_W2,                       "markov_w2" },
      { LLM_TENSOR_DSPARK_CONF_PROJ,                       "conf_proj" },
-@@ -1356,6 +1369,12 @@
+@@ -1384,6 +1397,12 @@
      // eagle3
      {LLM_TENSOR_FC,                         {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
      {LLM_TENSOR_D2T,                        {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_SET_ROWS}},
@@ -51,9 +51,9 @@ every upstream addition and the patch stops applying.
 +    {LLM_TENSOR_ATTN_POS_BIAS_U,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_ADD}},
 +    {LLM_TENSOR_ATTN_POS_BIAS_V,            {LLM_TENSOR_LAYER_REPEATING, GGML_OP_ADD}},
      // dspark
+     {LLM_TENSOR_FC_NORM,                    {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
      {LLM_TENSOR_DSPARK_MARKOV_W1,           {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_GET_ROWS}},
-     {LLM_TENSOR_DSPARK_MARKOV_W2,           {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
-@@ -1490,6 +1509,7 @@
+@@ -1519,6 +1538,7 @@
  bool llm_arch_is_hybrid(const llm_arch & arch) {
      switch (arch) {
          case LLM_ARCH_JAMBA:

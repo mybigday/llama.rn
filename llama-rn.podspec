@@ -63,6 +63,8 @@ Pod::Spec.new do |s|
       "#{llama_cpp}/ggml/src/ggml-cpu/hbm.cpp",
       "#{llama_cpp}/ggml/src/ggml-cpu/{kleidiai,llamafile,arch/wasm}/*",
       "#{llama_cpp}/vendor/{cpp-httplib,hash/sha1,hash/xxhash}/*",
+      # compiled through wuffs-v0.4-impl.c
+      "#{llama_cpp}/vendor/wuffs/wuffs-v0.4.c",
       "#{llama_cpp}/tools/mtmd/debug/*.cpp", "#{codec_cpp}/common/{tts_runner*,tts_c}.cpp", "#{codec_cpp}/common/utils/*.cpp",
       "#{llama_cpp}/common/jinja/string.h"
     base_compiler_flags += " -DRNLLAMA_BUILD_FROM_SOURCE"
