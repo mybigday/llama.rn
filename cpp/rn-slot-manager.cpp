@@ -1124,6 +1124,7 @@ void llama_rn_slot_manager::build_batch() {
                         llama_memory_seq_rm(llama_get_memory(parent_ctx->ctx), slot.id, 0, -1);
                     }
                     slot.incomplete = true;
+                    slot.error_message = e.what();
                     complete_slot(slot);
                     continue;
                 }
