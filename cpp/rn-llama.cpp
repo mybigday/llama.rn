@@ -1114,6 +1114,11 @@ void llama_rn_context::enableParallelMode(int32_t n_parallel, int32_t n_batch) {
         throw std::runtime_error(error_msg);
     }
 
+    // The slots would share one cross attention state (llama-server also forces -np 1)
+    if (n_parallel > 1 && llama_model_has_encoder(model) && llama_model_has_decoder(model)) {
+        throw std::runtime_error("Encoder-decoder models support only one parallel slot (n_parallel = 1)");
+    }
+
     // If parallel mode is already enabled, reconfigure it
     if (parallel_mode_enabled) {
         LOG_INFO("Reconfiguring parallel mode to %d slots, batch size %d", n_parallel, n_batch);

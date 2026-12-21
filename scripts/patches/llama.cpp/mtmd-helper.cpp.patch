@@ -8,18 +8,19 @@
          llama_pos * new_n_past,
          mtmd_helper_post_decode_callback callback,
          mtmd_helper_post_decode_range_callback range_callback,
-@@ -163,6 +164,10 @@
+@@ -163,6 +164,11 @@
      } else if (batch_embd) {
          batch_embd->set_position_normal(n_past, seq_id);
      }
 +    // llama.rn: logits of the last media embedding, so a prompt that ends in media can be sampled from
-+    if (batch_embd && logits_last) {
++    // (decoder only: an encoder-decoder model sends the media to the encoder, see below)
++    if (batch_embd && logits_last && !(llama_model_has_encoder(model) && llama_model_has_decoder(model))) {
 +        batch_embd->logits[n_tokens - 1] = true;
 +    }
  
      auto process = [&](llama_process_type type, int offset, int n) {
          if (batch_embd) {
-@@ -170,7 +175,13 @@
+@@ -170,7 +176,13 @@
          }
          llama_batch_ext_clear(batch.get());
          const int32_t ret = mtmd_batch_transfer_output(mbatch, chunk, batch.get(), seq_id, n_past, offset, n);
@@ -27,14 +28,14 @@
 +        if (ret < 0) {
 +            return ret;
 +        }
-+        if (logits_last && offset + n == n_tokens) {
++        if (logits_last && type == LLAMA_PROCESS_TYPE_DECODE && offset + n == n_tokens) {
 +            llama_batch_ext_set_output_logits(batch.get(), ret + n - 1, true);
 +        }
 +        return llama_process(lctx, type, batch.get());
      };
  
      // encoder-decoder: the embeddings go to the cross attention, they take no position in the decoder
-@@ -229,13 +240,13 @@
+@@ -229,13 +241,13 @@
      if (!encoded_embd) {
          return -1;
      }
@@ -50,7 +51,7 @@
  }
  
  int32_t mtmd_helper_eval_chunk_single(mtmd_context * ctx,
-@@ -297,7 +308,7 @@
+@@ -297,7 +309,7 @@
  
          LOG_INF("%s slice encoded in %" PRId64 " ms\n", name, ggml_time_ms() - t0);
  

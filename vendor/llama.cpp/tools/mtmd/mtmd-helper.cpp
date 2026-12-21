@@ -165,7 +165,8 @@ static int32_t decode_chunk(
         batch_embd->set_position_normal(n_past, seq_id);
     }
     // llama.rn: logits of the last media embedding, so a prompt that ends in media can be sampled from
-    if (batch_embd && logits_last) {
+    // (decoder only: an encoder-decoder model sends the media to the encoder, see below)
+    if (batch_embd && logits_last && !(llama_model_has_encoder(model) && llama_model_has_decoder(model))) {
         batch_embd->logits[n_tokens - 1] = true;
     }
 
@@ -178,7 +179,7 @@ static int32_t decode_chunk(
         if (ret < 0) {
             return ret;
         }
-        if (logits_last && offset + n == n_tokens) {
+        if (logits_last && type == LLAMA_PROCESS_TYPE_DECODE && offset + n == n_tokens) {
             llama_batch_ext_set_output_logits(batch.get(), ret + n - 1, true);
         }
         return llama_process(lctx, type, batch.get());

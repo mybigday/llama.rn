@@ -458,6 +458,65 @@ inline void llama_rn_context_mtmd::processMedia(
         throw std::runtime_error("Not enough context space");
     }
 
+    // Encoder-decoder (e.g. Cohere Transcribe): the media goes to the encoder
+    // and the decoder reads it through cross attention. Only the text takes
+    // decoder positions, and the cross attention state is not part of the KV
+    // cache, so nothing can be reused: evaluate the whole prompt every time,
+    // as llama-server does.
+    const llama_model * model = llama_get_model(ctx);
+    if (llama_model_has_encoder(model) && llama_model_has_decoder(model)) {
+        const size_t n_chunks = mtmd_input_chunks_size(chunks);
+        size_t n_media = 0;
+        for (size_t i = 0; i < n_chunks; i++) {
+            if (mtmd_input_chunk_get_type(mtmd_input_chunks_get(chunks, i)) != MTMD_INPUT_CHUNK_TYPE_TEXT) {
+                n_media++;
+            }
+        }
+        // The cross attention holds the output of one encode, and a long audio
+        // is split into one chunk per segment.
+        // TODO: one completion per media chunk, then join the transcripts (like mtmd-cli)
+        if (n_media != 1 || mtmd_input_chunk_get_type(mtmd_input_chunks_get(chunks, n_chunks - 1)) != MTMD_INPUT_CHUNK_TYPE_TEXT) {
+            mtmd_input_chunks_free(chunks);
+            throw std::runtime_error(n_media > 1
+                ? "This encoder-decoder model takes a single media chunk per completion, the audio may be too long"
+                : "This encoder-decoder model needs one media input followed by the decoder prompt");
+        }
+
+        llama_memory_seq_rm(llama_get_memory(ctx), seq_id, -1, -1);
+        if (invalidate) {
+            invalidate(0);
+        }
+        n_past = 0;
+        last_reused_n_past = 0;
+
+        std::vector<llama_token> decoder_tokens;
+        for (size_t i = 0; i < n_chunks; i++) {
+            auto chunk = mtmd_input_chunks_get(chunks, i);
+            llama_pos new_n_past = n_past;
+            if (mtmd_helper_eval_chunk_single(this->mtmd_ctx, ctx, chunk, n_past, seq_id, n_batch,
+                                              i == n_chunks - 1, &new_n_past) != 0) {
+                mtmd_input_chunks_free(chunks);
+                throw std::runtime_error("Failed to evaluate chunks");
+            }
+            n_past = new_n_past;
+            if (mtmd_input_chunk_get_type(chunk) == MTMD_INPUT_CHUNK_TYPE_TEXT) {
+                size_t n_tokens = 0;
+                const llama_token * tokens = mtmd_input_chunk_get_tokens_text(chunk, &n_tokens);
+                decoder_tokens.insert(decoder_tokens.end(), tokens, tokens + n_tokens);
+            }
+        }
+
+        // embd mirrors the decoder sequence (n_past == embd.size()); no media
+        // identity is kept, so the next prompt starts over.
+        embd = decoder_tokens;
+        bitmap_past_hashes_ref.clear();
+        for (auto token : decoder_tokens) {
+            common_sampler_accept(ctx_sampling, token, false);
+        }
+        mtmd_input_chunks_free(chunks);
+        return;
+    }
+
     n_past = find_common_prefix_length(embd, all_tokens);
 
     llama_pos new_n_past = n_past;
