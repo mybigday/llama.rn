@@ -901,6 +901,56 @@ export type JinjaFormattedChatResult = FormattedChatResult & {
   chat_parser?: string
 }
 
+/**
+ * How a context transcribes speech, from `getASRCapabilities()`.
+ */
+export type ASRCapabilities = {
+  /**
+   * An encoder-decoder model (e.g. Cohere Transcribe): it runs on one
+   * parallel slot and takes at most `maxSegmentSeconds` of audio per request.
+   */
+  encoderDecoder: boolean
+  /**
+   * Longest audio, in seconds, one request takes; longer audio is rejected
+   * and is the caller's to split. 0 when any length works (decoder-only
+   * models such as Qwen3-ASR split long audio themselves).
+   */
+  maxSegmentSeconds: number
+}
+
+/** The transcription prompt of the model, from llama.cpp's ASR presets. */
+export type NativeASRPrompt = {
+  system: string
+  user: string
+  /** The audio goes before the user text */
+  media_first: boolean
+}
+
+/**
+ * The `completion()` parameters a transcription needs, as
+ * `getFormattedASRCompletion` reports them. Sampling and `n_predict` are the
+ * caller's.
+ */
+export type ASRCompletionParams = Pick<
+  NativeCompletionParams,
+  | 'prompt'
+  | 'media_paths'
+  | 'chat_format'
+  | 'chat_parser'
+  | 'reasoning_format'
+  | 'generation_prompt'
+  | 'thinking_forced_open'
+  | 'grammar'
+  | 'grammar_lazy'
+  | 'grammar_from_chat_template'
+  | 'grammar_triggers'
+  | 'preserved_tokens'
+  | 'stop'
+> & {
+  thinking_start_tag?: string
+  thinking_end_tag?: string
+}
+
 export type NativeImageProcessingResult = {
   success: boolean
   prompt: string

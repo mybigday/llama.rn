@@ -1,7 +1,6 @@
-// ASR probe: transcribes audio files through the same entry points the JS
-// layer uses (getFormattedChatWithJinja -> completion with media_paths), with
-// the prompt built from llama.cpp's common_chat_get_asr_prompt() the way the
-// server's /v1/audio/transcriptions does (tools/server/server-chat.cpp).
+// ASR probe: transcribes audio files through the same entry points
+// getFormattedASRCompletion() + completion() use: getASRPrompt ->
+// getFormattedChatWithJinja -> completion with media_paths.
 //
 //   asr_probe <model.gguf> <mmproj.gguf> <audio> [audio...]
 //             [--language xx] [--context text] [--reasoning none|auto]
@@ -12,12 +11,9 @@
 #include "rn-llama.h"
 #include "rn-completion.h"
 #include "chat.h"
-#include "tools/mtmd/mtmd-helper.h"
 
 #include <chrono>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -55,31 +51,19 @@ int main(int argc, char ** argv) {
         std::fprintf(stderr, "initMultimodal failed\n");
         return 3;
     }
-    std::printf("[asr] enc_dec=%d audio=%d\n",
-                (int) (llama_model_has_encoder(ctx.model) && llama_model_has_decoder(ctx.model)),
-                (int) ctx.isMultimodalSupportAudio());
+    const auto cap = ctx.getASRCapabilities();
+    std::printf("[asr] enc_dec=%d max_segment_seconds=%d\n", (int) cap.encoder_decoder, cap.max_segment_seconds);
 
     for (const auto & audio : audios) {
-        common_chat_prompt_preset preset = common_chat_get_asr_prompt(ctx.templates.get(), language, 0.0, context_text);
-        if (preset.needs_audio_length) {
-            std::ifstream f(audio, std::ios::binary);
-            const std::string buf((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-            mtmd_helper_media_meta meta;
-            if (mtmd_helper_get_media_meta((const unsigned char *) buf.data(), buf.size(), mtmd_helper_init_opt_default(), &meta) == 0) {
-                preset = common_chat_get_asr_prompt(ctx.templates.get(), language, meta.duration, context_text);
-            }
-        }
-        std::string user = context_text;
-        if (user.empty() || preset.has_context) user = preset.user;
-        if (!language.empty() && !preset.has_language) user += " (language: " + language + ")";
+        const auto asr = ctx.getASRPrompt(audio, language, context_text);
 
         json content = json::array();
         const json marker = {{"type", "text"}, {"text", "<__media__>"}};
-        if (preset.media_first) content.push_back(marker);
-        if (!user.empty()) content.push_back({{"type", "text"}, {"text", user}});
-        if (!preset.media_first) content.push_back(marker);
+        if (asr.media_first) content.push_back(marker);
+        if (!asr.user.empty()) content.push_back({{"type", "text"}, {"text", asr.user}});
+        if (!asr.media_first) content.push_back(marker);
         json messages = json::array();
-        if (!preset.system.empty()) messages.push_back({{"role", "system"}, {"content", preset.system}});
+        if (!asr.system.empty()) messages.push_back({{"role", "system"}, {"content", asr.system}});
         messages.push_back({{"role", "user"}, {"content", content}});
 
         const auto chat = ctx.getFormattedChatWithJinja(messages.dump(), "", "", "", false, "", true, reasoning);

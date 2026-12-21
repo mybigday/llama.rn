@@ -5088,6 +5088,13 @@ int mtmd_get_audio_sample_rate(const mtmd_context * ctx) {
     return ctx->ctx_a->model.hparams.audio_sample_rate;
 }
 
+int mtmd_get_audio_chunk_len(const mtmd_context * ctx) {
+    if (!ctx->ctx_a) {
+        return -1;
+    }
+    return std::max(0, ctx->ctx_a->model.hparams.audio_chunk_len);
+}
+
 mtmd_video_config mtmd_video_config_init(mtmd_video_template tmpl, const mtmd_image_preprocessor * preproc,
                                          int32_t src_width, int32_t src_height,
                                          int32_t src_n_frames, float src_fps) {

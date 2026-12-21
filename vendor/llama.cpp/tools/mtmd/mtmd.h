@@ -165,6 +165,10 @@ MTMD_API bool mtmd_support_audio(const mtmd_context * ctx);
 // return -1 if audio is not supported
 MTMD_API int mtmd_get_audio_sample_rate(const mtmd_context * ctx);
 
+// llama.rn: longest audio, in seconds, the projector encodes as one chunk; longer audio is split
+// return 0 if any length is one chunk, -1 if audio is not supported
+MTMD_API int mtmd_get_audio_chunk_len(const mtmd_context * ctx);
+
 // recommended video input for the current model, given the source video
 // fields set to 0 mean "no preference, use the caller's default"
 struct mtmd_video_config {

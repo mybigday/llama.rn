@@ -264,6 +264,18 @@ if (!NativeModules.RNLlama) {
       })),
     )
     setGlobal(
+      'llamaGetASRCapabilities',
+      jest.fn(async () => ({ encoderDecoder: false, maxSegmentSeconds: 0 })),
+    )
+    setGlobal(
+      'llamaGetASRPrompt',
+      jest.fn(async () => ({
+        system: '',
+        user: 'Transcribe the audio.',
+        media_first: false,
+      })),
+    )
+    setGlobal(
       'llamaEmbedding',
       jest.fn(async () => ({ embedding: Float32Array.from(demoEmbedding) })),
     )

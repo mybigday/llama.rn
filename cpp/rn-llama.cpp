@@ -20,6 +20,7 @@
 #include <cxxabi.h>
 #endif
 #include <fstream>
+#include <iterator>
 #include <typeinfo>
 
 #if defined(__ANDROID__)
@@ -1038,6 +1039,59 @@ bool llama_rn_context::isMultimodalSupportVision() const {
 
 bool llama_rn_context::isMultimodalSupportAudio() const {
     return isMultimodalEnabled() && mtmd_wrapper->supportAudio();
+}
+
+llama_rn_context::asr_capabilities llama_rn_context::getASRCapabilities() const {
+    if (!isMultimodalSupportAudio()) {
+        throw std::runtime_error("Multimodal audio is not enabled, initialize it with an audio projector");
+    }
+    asr_capabilities cap;
+    cap.encoder_decoder = llama_model_has_encoder(model) && llama_model_has_decoder(model);
+    // A decoder-only model takes any number of audio chunks; an encoder-decoder
+    // one rejects audio the projector splits (see processMedia).
+    if (cap.encoder_decoder) {
+        cap.max_segment_seconds = std::max(0, mtmd_get_audio_chunk_len(mtmd_wrapper->mtmd_ctx));
+    }
+    return cap;
+}
+
+// Length in seconds of an audio file or data: URI, 0 if unknown
+static double asr_audio_length(const std::string &audio) {
+    std::string buf;
+    if (audio.compare(0, 5, "data:") == 0) {
+        const size_t comma = audio.find(',');
+        if (comma == std::string::npos) return 0.0;
+        const auto data = base64_decode(audio.substr(comma + 1));
+        buf.assign(data.begin(), data.end());
+    } else {
+        std::ifstream f(audio, std::ios::binary);
+        if (!f) return 0.0;
+        buf.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
+    mtmd_helper_media_meta meta;
+    if (mtmd_helper_get_media_meta((const unsigned char *) buf.data(), buf.size(), rnllama::media_init_opt(), &meta) != 0) {
+        return 0.0;
+    }
+    return meta.duration > 0 ? meta.duration : 0.0;
+}
+
+llama_rn_context::asr_prompt llama_rn_context::getASRPrompt(const std::string &audio, const std::string &language, const std::string &prompt) const {
+    if (!isMultimodalSupportAudio()) {
+        throw std::runtime_error("Multimodal audio is not enabled, initialize it with an audio projector");
+    }
+    // Mirrors convert_transcriptions_to_chatcmpl (tools/server/server-chat.cpp)
+    common_chat_prompt_preset preset = common_chat_get_asr_prompt(templates.get(), language, 0.0, prompt);
+    if (preset.needs_audio_length) {
+        preset = common_chat_get_asr_prompt(templates.get(), language, asr_audio_length(audio), prompt);
+    }
+    asr_prompt result;
+    result.system = preset.system;
+    result.user = (prompt.empty() || preset.has_context) ? preset.user : prompt;
+    if (!language.empty() && !preset.has_language) {
+        result.user += " (language: " + language + ")";
+    }
+    result.media_first = preset.media_first;
+    return result;
 }
 
 void llama_rn_context::releaseMultimodal() {

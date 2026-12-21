@@ -17,6 +17,8 @@ llama.rn
 
 ### Type Aliases
 
+- [ASRCapabilities](README.md#asrcapabilities)
+- [ASRCompletionParams](README.md#asrcompletionparams)
 - [BenchResult](README.md#benchresult)
 - [ChatTemplateKwargs](README.md#chattemplatekwargs)
 - [CompletionBaseParams](README.md#completionbaseparams)
@@ -90,6 +92,39 @@ llama.rn
 
 ## Type Aliases
 
+### ASRCapabilities
+
+Ƭ **ASRCapabilities**: `Object`
+
+How a context transcribes speech, from `getASRCapabilities()`.
+
+#### Type declaration
+
+| Name | Type | Description |
+| :------ | :------ | :------ |
+| `encoderDecoder` | `boolean` | An encoder-decoder model (e.g. Cohere Transcribe): it runs on one parallel slot and takes at most `maxSegmentSeconds` of audio per request. |
+| `maxSegmentSeconds` | `number` | Longest audio, in seconds, one request takes; longer audio is rejected and is the caller's to split. 0 when any length works (decoder-only models such as Qwen3-ASR split long audio themselves). |
+
+#### Defined in
+
+[types.ts:907](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L907)
+
+___
+
+### ASRCompletionParams
+
+Ƭ **ASRCompletionParams**: `Pick`<[`NativeCompletionParams`](README.md#nativecompletionparams), ``"prompt"`` \| ``"media_paths"`` \| ``"chat_format"`` \| ``"chat_parser"`` \| ``"reasoning_format"`` \| ``"generation_prompt"`` \| ``"thinking_forced_open"`` \| ``"grammar"`` \| ``"grammar_lazy"`` \| ``"grammar_from_chat_template"`` \| ``"grammar_triggers"`` \| ``"preserved_tokens"`` \| ``"stop"``\> & { `thinking_end_tag?`: `string` ; `thinking_start_tag?`: `string`  }
+
+The `completion()` parameters a transcription needs, as
+`getFormattedASRCompletion` reports them. Sampling and `n_predict` are the
+caller's.
+
+#### Defined in
+
+[types.ts:934](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L934)
+
+___
+
 ### BenchResult
 
 Ƭ **BenchResult**: `Object`
@@ -119,7 +154,7 @@ llama.rn
 
 #### Defined in
 
-[index.ts:371](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L371)
+[index.ts:417](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L417)
 
 ___
 
@@ -129,7 +164,7 @@ ___
 
 #### Defined in
 
-[index.ts:311](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L311)
+[index.ts:317](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L317)
 
 ___
 
@@ -159,7 +194,7 @@ ___
 
 #### Defined in
 
-[index.ts:313](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L313)
+[index.ts:319](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L319)
 
 ___
 
@@ -169,7 +204,7 @@ ___
 
 #### Defined in
 
-[index.ts:344](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L344)
+[index.ts:350](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L350)
 
 ___
 
@@ -189,7 +224,7 @@ ___
 
 #### Defined in
 
-[index.ts:302](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L302)
+[index.ts:308](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L308)
 
 ___
 
@@ -199,7 +234,7 @@ ___
 
 #### Defined in
 
-[index.ts:252](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L252)
+[index.ts:258](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L258)
 
 ___
 
@@ -209,7 +244,7 @@ ___
 
 #### Defined in
 
-[types.ts:747](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L747)
+[types.ts:762](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L762)
 
 ___
 
@@ -227,7 +262,7 @@ The answer type of a question type, choice keys included.
 
 #### Defined in
 
-[types.ts:753](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L753)
+[types.ts:768](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L768)
 
 ___
 
@@ -252,7 +287,7 @@ ___
 
 #### Defined in
 
-[types.ts:714](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L714)
+[types.ts:729](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L729)
 
 ___
 
@@ -276,7 +311,7 @@ ___
 
 #### Defined in
 
-[types.ts:642](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L642)
+[types.ts:657](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L657)
 
 ___
 
@@ -288,7 +323,7 @@ A string, an object or an array. A value that is not a string is given to the mo
 
 #### Defined in
 
-[types.ts:637](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L637)
+[types.ts:652](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L652)
 
 ___
 
@@ -303,7 +338,7 @@ template; its readout is derived from the model, see `readout`.
 
 #### Defined in
 
-[types.ts:599](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L599)
+[types.ts:614](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L614)
 
 ___
 
@@ -320,7 +355,7 @@ ___
 
 #### Defined in
 
-[types.ts:741](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L741)
+[types.ts:756](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L756)
 
 ___
 
@@ -342,7 +377,7 @@ ___
 
 #### Defined in
 
-[types.ts:664](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L664)
+[types.ts:679](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L679)
 
 ___
 
@@ -352,7 +387,7 @@ ___
 
 #### Defined in
 
-[types.ts:676](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L676)
+[types.ts:691](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L691)
 
 ___
 
@@ -366,7 +401,7 @@ question and takes no `instructions`: the task is part of its prompt.
 
 #### Defined in
 
-[types.ts:686](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L686)
+[types.ts:701](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L701)
 
 ___
 
@@ -381,7 +416,7 @@ must be initialized with `pooling_type: 'rank'` and `embedding: true`.
 
 #### Defined in
 
-[types.ts:625](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L625)
+[types.ts:640](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L640)
 
 ___
 
@@ -406,7 +441,7 @@ ___
 
 #### Defined in
 
-[types.ts:688](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L688)
+[types.ts:703](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L703)
 
 ___
 
@@ -432,7 +467,7 @@ ___
 
 #### Defined in
 
-[types.ts:760](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L760)
+[types.ts:775](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L775)
 
 ___
 
@@ -452,7 +487,7 @@ ___
 
 #### Defined in
 
-[types.ts:727](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L727)
+[types.ts:742](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L742)
 
 ___
 
@@ -470,7 +505,7 @@ ___
 
 #### Defined in
 
-[types.ts:654](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L654)
+[types.ts:669](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L669)
 
 ___
 
@@ -482,7 +517,7 @@ Any JSON value
 
 #### Defined in
 
-[types.ts:628](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L628)
+[types.ts:643](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L643)
 
 ___
 
@@ -492,7 +527,7 @@ ___
 
 #### Defined in
 
-[index.ts:290](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L290)
+[index.ts:296](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L296)
 
 ___
 
@@ -511,17 +546,17 @@ ___
 
 #### Defined in
 
-[types.ts:859](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L859)
+[types.ts:874](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L874)
 
 ___
 
 ### JinjaFormattedChatResult
 
-Ƭ **JinjaFormattedChatResult**: [`FormattedChatResult`](README.md#formattedchatresult) & { `additional_stops?`: `string`[] ; `chat_format?`: `number` ; `chat_parser?`: `string` ; `generation_prompt?`: `string` ; `grammar?`: `string` ; `grammar_lazy?`: `boolean` ; `grammar_triggers?`: { `token`: `number` ; `type`: `number` ; `value`: `string`  }[] ; `preserved_tokens?`: `string`[] ; `thinking_end_tag?`: `string` ; `thinking_forced_open?`: `boolean` ; `thinking_start_tag?`: `string`  }
+Ƭ **JinjaFormattedChatResult**: [`FormattedChatResult`](README.md#formattedchatresult) & { `additional_stops?`: `string`[] ; `chat_format?`: `number` ; `chat_parser?`: `string` ; `generation_prompt?`: `string` ; `grammar?`: `string` ; `grammar_from_chat_template?`: `boolean` ; `grammar_lazy?`: `boolean` ; `grammar_triggers?`: { `token`: `number` ; `type`: `number` ; `value`: `string`  }[] ; `preserved_tokens?`: `string`[] ; `thinking_end_tag?`: `string` ; `thinking_forced_open?`: `boolean` ; `thinking_start_tag?`: `string`  }
 
 #### Defined in
 
-[types.ts:866](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L866)
+[types.ts:881](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L881)
 
 ___
 
@@ -541,7 +576,7 @@ ___
 
 #### Defined in
 
-[types.ts:926](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L926)
+[types.ts:992](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L992)
 
 ___
 
@@ -565,6 +600,7 @@ ___
 | `enable_thinking?` | `boolean` | Enable thinking if jinja is enabled. Default: true |
 | `generation_prompt?` | `string` | Assistant generation prompt returned by jinja chat formatting. Used for PEG chat parsing and grammar prefill. |
 | `grammar?` | `string` | Set grammar for grammar-based sampling. Default: no grammar |
+| `grammar_from_chat_template?` | `boolean` | Set when `grammar` comes from getFormattedChat, which starts at `generation_prompt`. Default: false |
 | `grammar_lazy?` | `boolean` | Lazy grammar sampling, trigger by grammar_triggers. Default: false |
 | `grammar_triggers?` | { `token`: `number` ; `type`: `number` ; `value`: `string`  }[] | Lazy grammar triggers. Default: [] |
 | `ignore_eos?` | `boolean` | Ignore end of stream token and continue generating. Default: `false` |
@@ -588,7 +624,7 @@ ___
 | `post_sampling_probs?` | `boolean` | Controls what `n_probs` reports. `true`: probabilities from the sampler chain's candidates (post-sampling). `false`: softmax of the raw logits, ignoring every sampler setting. Use this for calibrated readouts / thresholds. Default: `true` |
 | `preserved_tokens?` | `string`[] | - |
 | `prompt` | `string` | - |
-| `reasoning_format?` | ``"none"`` \| ``"auto"`` \| ``"deepseek"`` | - |
+| `reasoning_format?` | ``"none"`` \| ``"auto"`` \| ``"deepseek"`` | Default: 'none'. Falls back to 'auto' when a response format or required tool call grammar cannot accept the chat template's prompt otherwise. |
 | `samplers?` | `string` \| `string`[] | Sampler order, as llama.cpp's `--samplers` (`"penalties;dry;top_k;top_p;min_p;temperature"` or an array of names). Default: the model's `general.sampling.sequence`, else llama.cpp's order. |
 | `seed?` | `number` | Set the random number generator (RNG) seed. Default: `-1`, which is a random seed. |
 | `spec_draft_n_max?` | `number` | - |
@@ -611,7 +647,7 @@ ___
 
 #### Defined in
 
-[types.ts:215](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L215)
+[types.ts:221](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L221)
 
 ___
 
@@ -649,7 +685,7 @@ ___
 
 #### Defined in
 
-[types.ts:511](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L511)
+[types.ts:526](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L526)
 
 ___
 
@@ -673,7 +709,7 @@ ___
 
 #### Defined in
 
-[types.ts:499](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L499)
+[types.ts:514](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L514)
 
 ___
 
@@ -690,7 +726,7 @@ ___
 
 #### Defined in
 
-[types.ts:494](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L494)
+[types.ts:509](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L509)
 
 ___
 
@@ -708,7 +744,7 @@ ___
 
 #### Defined in
 
-[types.ts:488](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L488)
+[types.ts:503](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L503)
 
 ___
 
@@ -772,7 +808,7 @@ ___
 
 #### Defined in
 
-[types.ts:51](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L51)
+[types.ts:51](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L51)
 
 ___
 
@@ -782,7 +818,7 @@ ___
 
 #### Defined in
 
-[types.ts:772](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L772)
+[types.ts:787](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L787)
 
 ___
 
@@ -798,7 +834,7 @@ ___
 
 #### Defined in
 
-[types.ts:1](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L1)
+[types.ts:1](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L1)
 
 ___
 
@@ -814,7 +850,7 @@ ___
 
 #### Defined in
 
-[types.ts:581](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L581)
+[types.ts:596](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L596)
 
 ___
 
@@ -832,7 +868,7 @@ ___
 
 #### Defined in
 
-[types.ts:888](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L888)
+[types.ts:954](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L954)
 
 ___
 
@@ -885,7 +921,7 @@ ___
 
 #### Defined in
 
-[types.ts:777](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L777)
+[types.ts:792](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L792)
 
 ___
 
@@ -898,7 +934,7 @@ Extends NativeCompletionParams with parallel-mode specific options.
 
 #### Defined in
 
-[types.ts:445](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L445)
+[types.ts:460](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L460)
 
 ___
 
@@ -914,7 +950,7 @@ ___
 
 #### Defined in
 
-[types.ts:894](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L894)
+[types.ts:960](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L960)
 
 ___
 
@@ -931,7 +967,7 @@ ___
 
 #### Defined in
 
-[types.ts:898](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L898)
+[types.ts:964](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L964)
 
 ___
 
@@ -948,7 +984,7 @@ ___
 
 #### Defined in
 
-[types.ts:844](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L844)
+[types.ts:859](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L859)
 
 ___
 
@@ -958,7 +994,7 @@ ___
 
 #### Defined in
 
-[types.ts:46](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L46)
+[types.ts:46](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L46)
 
 ___
 
@@ -992,7 +1028,7 @@ ___
 
 #### Defined in
 
-[types.ts:18](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L18)
+[types.ts:18](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L18)
 
 ___
 
@@ -1002,7 +1038,7 @@ ___
 
 #### Defined in
 
-[types.ts:5](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L5)
+[types.ts:5](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L5)
 
 ___
 
@@ -1022,7 +1058,7 @@ ___
 
 #### Defined in
 
-[types.ts:561](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L561)
+[types.ts:576](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L576)
 
 ___
 
@@ -1035,7 +1071,7 @@ Extends CompletionParams with parallel-mode specific options like state manageme
 
 #### Defined in
 
-[index.ts:354](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L354)
+[index.ts:360](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L360)
 
 ___
 
@@ -1058,7 +1094,7 @@ ___
 
 #### Defined in
 
-[types.ts:934](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L934)
+[types.ts:1000](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L1000)
 
 ___
 
@@ -1077,7 +1113,7 @@ ___
 
 #### Defined in
 
-[types.ts:945](https://github.com/mybigday/llama.rn/blob/99150bed/src/types.ts#L945)
+[types.ts:1011](https://github.com/mybigday/llama.rn/blob/0bca259a/src/types.ts#L1011)
 
 ___
 
@@ -1102,7 +1138,7 @@ ___
 
 #### Defined in
 
-[index.ts:49](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L49)
+[index.ts:51](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L51)
 
 ___
 
@@ -1120,7 +1156,7 @@ ___
 
 #### Defined in
 
-[index.ts:71](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L71)
+[index.ts:73](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L73)
 
 ___
 
@@ -1136,7 +1172,7 @@ ___
 
 #### Defined in
 
-[index.ts:292](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L292)
+[index.ts:298](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L298)
 
 ___
 
@@ -1154,7 +1190,7 @@ ___
 
 #### Defined in
 
-[index.ts:296](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L296)
+[index.ts:302](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L302)
 
 ___
 
@@ -1176,7 +1212,7 @@ ___
 
 #### Defined in
 
-[index.ts:241](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L241)
+[index.ts:247](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L247)
 
 ___
 
@@ -1196,7 +1232,7 @@ ___
 
 #### Defined in
 
-[index.ts:232](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L232)
+[index.ts:238](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L238)
 
 ## Variables
 
@@ -1213,7 +1249,7 @@ ___
 
 #### Defined in
 
-[index.ts:1708](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1708)
+[index.ts:1765](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1765)
 
 ___
 
@@ -1223,7 +1259,7 @@ ___
 
 #### Defined in
 
-[index.ts:120](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L120)
+[index.ts:124](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L124)
 
 ## Functions
 
@@ -1247,7 +1283,7 @@ ___
 
 #### Defined in
 
-[index.ts:1446](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1446)
+[index.ts:1493](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1493)
 
 ___
 
@@ -1261,7 +1297,7 @@ ___
 
 #### Defined in
 
-[index.ts:1563](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1563)
+[index.ts:1610](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1610)
 
 ___
 
@@ -1282,7 +1318,7 @@ ___
 
 #### Defined in
 
-[index.ts:1579](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1579)
+[index.ts:1626](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1626)
 
 ___
 
@@ -1296,7 +1332,7 @@ ___
 
 #### Defined in
 
-[index.ts:220](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L220)
+[index.ts:226](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L226)
 
 ___
 
@@ -1316,7 +1352,7 @@ ___
 
 #### Defined in
 
-[index.ts:1474](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1474)
+[index.ts:1521](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1521)
 
 ___
 
@@ -1330,7 +1366,7 @@ ___
 
 #### Defined in
 
-[index.ts:1702](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1702)
+[index.ts:1759](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1759)
 
 ___
 
@@ -1350,7 +1386,7 @@ ___
 
 #### Defined in
 
-[index.ts:1457](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1457)
+[index.ts:1504](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1504)
 
 ___
 
@@ -1370,4 +1406,4 @@ ___
 
 #### Defined in
 
-[index.ts:1440](https://github.com/mybigday/llama.rn/blob/99150bed/src/index.ts#L1440)
+[index.ts:1487](https://github.com/mybigday/llama.rn/blob/0bca259a/src/index.ts#L1487)
