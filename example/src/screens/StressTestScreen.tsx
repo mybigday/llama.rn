@@ -35,8 +35,11 @@ const LLM_MODELS = Object.entries(MODELS).filter(([_key, model]) => {
   const modelWithExtras = model as typeof model & {
     vocoder?: any
     decision?: boolean
+    asr?: boolean
   }
-  return !modelWithExtras.vocoder && !modelWithExtras.decision
+  return (
+    !modelWithExtras.vocoder && !modelWithExtras.decision && !modelWithExtras.asr
+  )
 })
 
 const STRESS_TEST_MODELS = createExampleModelDefinitions(

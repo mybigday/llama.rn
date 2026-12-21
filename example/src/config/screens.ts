@@ -1,6 +1,7 @@
 import SimpleChatScreen from '../screens/SimpleChatScreen'
 import MultimodalScreen from '../screens/MultimodalScreen'
 import TTSScreen from '../screens/TTSScreen'
+import ASRScreen from '../screens/ASRScreen'
 import ToolCallsScreen from '../screens/ToolCallsScreen'
 import ModelInfoScreen from '../screens/ModelInfoScreen'
 import BenchScreen from '../screens/BenchScreen'
@@ -31,6 +32,7 @@ const SCREEN_COMPONENTS: Record<
   Embeddings: EmbeddingScreen,
   Decision: DecisionScreen,
   TTS: TTSScreen,
+  ASR: ASRScreen,
   ModelInfo: ModelInfoScreen,
   Bench: BenchScreen,
   StressTest: StressTestScreen,
