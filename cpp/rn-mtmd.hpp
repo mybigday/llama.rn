@@ -451,20 +451,31 @@ inline void llama_rn_context_mtmd::processMedia(
     auto chunk_pos_media = result.chunk_pos_media;
     auto bitmap_hashes = result.bitmap_hashes;
 
-    // Check if we have enough context space for all tokens
-    if (all_tokens.size() >= (size_t)n_ctx) {
-        mtmd_input_chunks_free(chunks);
-        context_full = true;
-        throw std::runtime_error("Not enough context space");
-    }
-
     // Encoder-decoder (e.g. Cohere Transcribe): the media goes to the encoder
     // and the decoder reads it through cross attention. Only the text takes
     // decoder positions, and the cross attention state is not part of the KV
     // cache, so nothing can be reused: evaluate the whole prompt every time,
     // as llama-server does.
     const llama_model * model = llama_get_model(ctx);
-    if (llama_model_has_encoder(model) && llama_model_has_decoder(model)) {
+    const bool is_encoder_decoder = llama_model_has_encoder(model) && llama_model_has_decoder(model);
+
+    // Check if we have enough context space for the positions the decoder takes
+    size_t n_decoder_pos = all_tokens.size();
+    if (is_encoder_decoder) {
+        n_decoder_pos = 0;
+        for (auto token : all_tokens) {
+            if (token != LLAMA_TOKEN_NULL) {
+                n_decoder_pos++;
+            }
+        }
+    }
+    if (n_decoder_pos >= (size_t)n_ctx) {
+        mtmd_input_chunks_free(chunks);
+        context_full = true;
+        throw std::runtime_error("Not enough context space");
+    }
+
+    if (is_encoder_decoder) {
         const size_t n_chunks = mtmd_input_chunks_size(chunks);
         size_t n_media = 0;
         for (size_t i = 0; i < n_chunks; i++) {
@@ -480,6 +491,22 @@ inline void llama_rn_context_mtmd::processMedia(
             throw std::runtime_error(n_media > 1
                 ? "This encoder-decoder model takes a single media chunk per completion, the audio may be too long"
                 : "This encoder-decoder model needs one media input followed by the decoder prompt");
+        }
+        // The encoder reads the media in one pass, and llama.cpp caps n_ubatch at n_ctx
+        for (size_t i = 0; i < n_chunks; i++) {
+            auto chunk = mtmd_input_chunks_get(chunks, i);
+            if (mtmd_input_chunk_get_type(chunk) == MTMD_INPUT_CHUNK_TYPE_TEXT) {
+                continue;
+            }
+            const size_t n_media_tokens = mtmd_input_chunk_get_n_tokens(chunk);
+            const uint32_t n_ubatch = llama_n_ubatch(ctx);
+            if (n_media_tokens > n_ubatch) {
+                mtmd_input_chunks_free(chunks);
+                context_full = true;
+                throw std::runtime_error("The encoder reads the media in one pass: it takes " +
+                    std::to_string(n_media_tokens) + " tokens but n_ubatch is " + std::to_string(n_ubatch) +
+                    ", increase n_ubatch (and n_ctx, which caps it)");
+            }
         }
 
         llama_memory_seq_rm(llama_get_memory(ctx), seq_id, -1, -1);

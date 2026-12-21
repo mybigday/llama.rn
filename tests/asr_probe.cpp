@@ -3,7 +3,7 @@
 // getFormattedChatWithJinja -> completion with media_paths.
 //
 //   asr_probe <model.gguf> <mmproj.gguf> <audio> [audio...]
-//             [--language xx] [--context text] [--reasoning none|auto] [--parallel]
+//             [--language xx] [--context text] [--reasoning none|auto] [--parallel] [--n-ctx N]
 //
 // --parallel runs the requests through the slot manager (parallel.completion()).
 //
@@ -34,19 +34,21 @@ int main(int argc, char ** argv) {
     std::vector<std::string> audios;
     std::string language, context_text, reasoning = "auto";
     bool parallel = false;
+    int n_ctx = 4096;
     for (int i = 3; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--language" && i + 1 < argc) language = argv[++i];
         else if (a == "--context" && i + 1 < argc) context_text = argv[++i];
         else if (a == "--reasoning" && i + 1 < argc) reasoning = argv[++i];
         else if (a == "--parallel") parallel = true;
+        else if (a == "--n-ctx" && i + 1 < argc) n_ctx = std::stoi(argv[++i]);
         else audios.push_back(a);
     }
 
     llama_rn_context ctx;
     common_params params;
     params.model.path = model_path;
-    params.n_ctx = 4096;
+    params.n_ctx = n_ctx;
     params.n_batch = 512;
     params.cpuparams.n_threads = 8;
     params.n_gpu_layers = 0;
