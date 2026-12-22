@@ -7,7 +7,7 @@ files in place.
 
 | Directory | Upstream | What is vendored |
 | --- | --- | --- |
-| `llama.cpp/` | [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | `include/`, `src/`, `common/`, `ggml/{include,src}` (CPU, Metal, BLAS, OpenCL, Hexagon, CUDA, Vulkan, WebGPU backends), the library part of `tools/mtmd/`, `vendor/{nlohmann,hash,miniaudio,stb,sheredom,cpp-httplib}`, and the CMake project files |
+| `llama.cpp/` | [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | `include/`, `src/`, `common/`, `ggml/{include,src}` (CPU, Metal, BLAS, OpenCL, Hexagon, CUDA, Vulkan, WebGPU backends), the library part of `tools/mtmd/`, `vendor/{nlohmann,hash,miniaudio,wuffs,sheredom,cpp-httplib}`, and the CMake project files |
 | `codec.cpp/` | [mybigday/codec.cpp](https://github.com/mybigday/codec.cpp) | `include/`, `src/`, `common/`, `examples/utils/` |
 | `OpenCL-Headers/` | [KhronosGroup/OpenCL-Headers](https://github.com/KhronosGroup/OpenCL-Headers) | `CL/` |
 | `OpenCL-ICD-Loader/` | [KhronosGroup/OpenCL-ICD-Loader](https://github.com/KhronosGroup/OpenCL-ICD-Loader) | the CMake project that builds the Android `libOpenCL.so` link stub |

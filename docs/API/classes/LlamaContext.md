@@ -512,7 +512,8 @@ Long audio on an encoder-decoder model is the caller's to split, see
 - `language` — language code, e.g. `'en'`; models that detect the
   language ignore it or take it as a hint.
 - `prompt` — context such as names and terms for models that take it;
-  for the others, it replaces the model's default instruction.
+  for the others, it replaces the model's default instruction. Cohere
+  Transcribe takes neither and ignores it.
 
 #### Parameters
 
