@@ -564,6 +564,39 @@ bool test_logit_bias_forces_token() {
     }
 }
 
+// The dynamic temperature range changes the candidate probabilities, and a range
+// of 0 leaves them as the plain temperature does.
+bool test_dynamic_temperature() {
+    try {
+        llama_rn_context ctx;
+        if (!setup_completion_context(ctx)) return false;
+
+        auto & sparams = ctx.params.sampling;
+        sparams.n_probs = 4;
+        sparams.top_k = 4;
+        sparams.temp = 1.0f;
+        ctx.post_sampling_probs = true;
+
+        auto top_prob = [&](float range, float exponent) {
+            sparams.dynatemp_range = range;
+            sparams.dynatemp_exponent = exponent;
+            if (run_classic_completion(ctx, "Hello", 1) != 1) return -1.0f;
+            const auto & probs = ctx.completion->generated_token_probs;
+            return probs.empty() || probs[0].probs.empty() ? -1.0f : probs[0].probs[0].prob;
+        };
+
+        const float plain = top_prob(0.0f, 1.0f);
+        const float dynamic = top_prob(0.9f, 1.0f);
+        const float exponent = top_prob(0.9f, 8.0f);
+        const float again = top_prob(0.0f, 1.0f);
+        std::cout << "(plain=" << plain << " dynamic=" << dynamic << " exponent=" << exponent << ") ";
+        return plain > 0.0f && dynamic > 0.0f && exponent > 0.0f && dynamic != plain && exponent != dynamic && again == plain;
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << std::endl;
+        return false;
+    }
+}
+
 // n_min_predict holds the end of generation back for its first n tokens.
 bool test_n_min_predict_holds_back_eos() {
     try {
@@ -1015,6 +1048,7 @@ int main() {
     results.run_test("Completion Generation Timing", test_completion_generation_timing());
     results.run_test("Completion Probabilities Reset Between Completions", test_completion_probabilities_reset_between_completions());
     results.run_test("Logit Bias Forces Token", test_logit_bias_forces_token());
+    results.run_test("Dynamic Temperature", test_dynamic_temperature());
     results.run_test("n_min_predict Holds Back EOS", test_n_min_predict_holds_back_eos());
     results.run_test("n_probs Post-Sampling vs Raw", test_n_probs_post_sampling_vs_raw());
     results.run_test("Graceful Context Init Failure", test_context_init_failure_is_graceful());

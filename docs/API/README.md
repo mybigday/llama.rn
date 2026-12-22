@@ -560,6 +560,8 @@ ___
 | `dry_multiplier?` | `number` | Set the DRY (Don't Repeat Yourself) repetition penalty multiplier. Default: `0.0`, which is disabled. |
 | `dry_penalty_last_n?` | `number` | How many tokens to scan for repetitions. Default: `64`, where `0` (or a negative value) is disabled. |
 | `dry_sequence_breakers?` | `string`[] | Specify an array of sequence breakers for DRY sampling. Only a JSON array of strings is accepted. Default: `['\n', ':', '"', '*']` |
+| `dynatemp_exponent?` | `number` | Dynamic temperature exponent. Controls how the entropy maps to the temperature. Default: `1.0` |
+| `dynatemp_range?` | `number` | Dynamic temperature range. The final temperature is between `max(0, temperature - dynatemp_range)` and `temperature + dynatemp_range`, depending on the entropy of the candidates. Default: `0.0`, which is disabled. |
 | `embedding?` | `boolean` | Output token embeddings during generation. When enabled, completion results include generated token embeddings and their dimension. Default: `false` |
 | `emit_partial_completion` | `boolean` | - |
 | `enable_thinking?` | `boolean` | Enable thinking if jinja is enabled. Default: true |

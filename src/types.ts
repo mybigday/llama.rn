@@ -368,6 +368,14 @@ export type NativeCompletionParams = {
    */
   temperature?: number
   /**
+   * Dynamic temperature range. The final temperature is between `max(0, temperature - dynatemp_range)` and `temperature + dynatemp_range`, depending on the entropy of the candidates. Default: `0.0`, which is disabled.
+   */
+  dynatemp_range?: number
+  /**
+   * Dynamic temperature exponent. Controls how the entropy maps to the temperature. Default: `1.0`
+   */
+  dynatemp_exponent?: number
+  /**
    * Last n tokens to consider for penalizing repetition. Default: `64`, where `0` (or a negative value) is disabled.
    */
   penalty_last_n?: number
