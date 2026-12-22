@@ -50,7 +50,7 @@ it('builds the chat from the native preset and returns completionParams', async 
   const [, messages, , chatOpts] = mockGetFormattedChat.mock.calls[0]
   expect(JSON.parse(messages)).toEqual([
     { role: 'system', content: '<|verbatim|><|en|>' },
-    { role: 'user', content: [{ type: 'text', text: '<__media__>' }] },
+    { role: 'user', content: [{ type: 'media_marker', text: '<__media__>' }] },
   ])
   expect(chatOpts.reasoning_format).toBe('auto')
 
@@ -75,7 +75,7 @@ it('puts the instruction before the audio unless the preset says media_first', a
       role: 'user',
       content: [
         { type: 'text', text: 'Transcribe the audio.' },
-        { type: 'text', text: '<__media__>' },
+        { type: 'media_marker', text: '<__media__>' },
       ],
     },
   ])

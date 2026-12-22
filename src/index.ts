@@ -965,7 +965,12 @@ export class LlamaContext {
       prompt: options.prompt,
     })
 
-    const marker = { type: 'text', text: RNLLAMA_MTMD_DEFAULT_MEDIA_MARKER }
+    // Same part type as llama.cpp's server: a 'text' part would be joined to the
+    // instruction with a newline.
+    const marker = {
+      type: 'media_marker',
+      text: RNLLAMA_MTMD_DEFAULT_MEDIA_MARKER,
+    }
     const text = preset.user ? [{ type: 'text', text: preset.user }] : []
     const messages: RNLlamaOAICompatibleMessage[] = []
     if (preset.system) messages.push({ role: 'system', content: preset.system })
