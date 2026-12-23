@@ -225,7 +225,9 @@ struct llama_rn_context {
       const std::string &messages,
       const std::string &chat_template
     ) const;
-    llama_rn_tokenize_result tokenize(const std::string &text, const std::vector<std::string> &media_paths);
+    // add_special: tokenize a text completion prompt as loadPrompt does, with the BOS the model
+    // asks for. Media prompts always get it.
+    llama_rn_tokenize_result tokenize(const std::string &text, const std::vector<std::string> &media_paths, bool add_special = false);
 
     // Lora methods
     std::vector<common_adapter_lora_info> lora;
