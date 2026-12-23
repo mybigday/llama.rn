@@ -538,6 +538,54 @@ export default function TextCompletionScreen({
           />
 
           <ParameterTextInput
+            label="Dynamic Temperature Range"
+            description="Varies the temperature by up to this much around its value. 0.0 disables."
+            value={completionParams?.dynatemp_range?.toString() || '0.0'}
+            onChangeText={(text) => {
+              if (text === '') {
+                setCompletionParams((prev) => ({
+                  ...prev!,
+                  dynatemp_range: undefined,
+                }))
+              } else {
+                const value = parseFloat(text)
+                if (!Number.isNaN(value)) {
+                  setCompletionParams((prev) => ({
+                    ...prev!,
+                    dynatemp_range: value,
+                  }))
+                }
+              }
+            }}
+            placeholder="0.0"
+            keyboardType="decimal-pad"
+          />
+
+          <ParameterTextInput
+            label="Dynamic Temperature Exponent"
+            description="How the entropy of the candidates maps to the temperature."
+            value={completionParams?.dynatemp_exponent?.toString() || '1.0'}
+            onChangeText={(text) => {
+              if (text === '') {
+                setCompletionParams((prev) => ({
+                  ...prev!,
+                  dynatemp_exponent: undefined,
+                }))
+              } else {
+                const value = parseFloat(text)
+                if (!Number.isNaN(value)) {
+                  setCompletionParams((prev) => ({
+                    ...prev!,
+                    dynatemp_exponent: value,
+                  }))
+                }
+              }
+            }}
+            placeholder="1.0"
+            keyboardType="decimal-pad"
+          />
+
+          <ParameterTextInput
             label="Typical P"
             description="Locally typical sampling parameter. 1.0 disables, lower values increase selectivity."
             value={completionParams?.typical_p?.toString() || '1.0'}

@@ -472,6 +472,9 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
         applySpeculativeOptions(params, ctx->params);
 
         sparams.temp = getPropertyAsDouble(params, "temperature", sparams.temp);
+        // Read per request, so leaving dynatemp_range out turns it off again.
+        sparams.dynatemp_range = getPropertyAsDouble(params, "dynatemp_range", 0.0);
+        sparams.dynatemp_exponent = getPropertyAsDouble(params, "dynatemp_exponent", 1.0);
         sparams.n_probs = getPropertyAsInt(params, "n_probs", sparams.n_probs);
         ctx->post_sampling_probs = getPropertyAsBool(params, "post_sampling_probs", true);
 
