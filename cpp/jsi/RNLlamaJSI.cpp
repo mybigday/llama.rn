@@ -987,6 +987,57 @@ namespace rnllama_jsi {
         );
         runtime.global().setProperty(runtime, "llamaGetFormattedChat", getFormattedChat);
 
+        auto getASRCapabilities = jsi::Function::createFromHostFunction(runtime,
+            jsi::PropNameID::forAscii(runtime, "llamaGetASRCapabilities"),
+            1,
+            [callInvoker](jsi::Runtime& runtime, const jsi::Value& thisValue, const jsi::Value* arguments, size_t count) -> jsi::Value {
+                int contextId = (int)arguments[0].asNumber();
+                return createPromiseTask(runtime, callInvoker, [contextId]() -> PromiseResultGenerator {
+                    auto ctx = getContextOrThrow(contextId);
+                    const auto cap = ctx->getASRCapabilities();
+                    json res = json::object({
+                        {"maxSegmentSeconds", cap.max_segment_seconds},
+                    });
+                    return [res](jsi::Runtime& rt) {
+                        return fromJson(rt, res);
+                    };
+                }, contextId);
+            }
+        );
+        runtime.global().setProperty(runtime, "llamaGetASRCapabilities", getASRCapabilities);
+
+        // llamaGetASRPrompt(contextId, audio, { language?, prompt? })
+        auto getASRPrompt = jsi::Function::createFromHostFunction(runtime,
+            jsi::PropNameID::forAscii(runtime, "llamaGetASRPrompt"),
+            3,
+            [callInvoker](jsi::Runtime& runtime, const jsi::Value& thisValue, const jsi::Value* arguments, size_t count) -> jsi::Value {
+                int contextId = (int)arguments[0].asNumber();
+                std::string audio = arguments[1].asString(runtime).utf8(runtime);
+                json opts = (count > 2 && arguments[2].isObject())
+                    ? toJson(runtime, arguments[2])
+                    : json::object();
+                auto getStr = [&opts](const char* key) {
+                    auto it = opts.find(key);
+                    return (it != opts.end() && it->is_string()) ? it->get<std::string>() : std::string();
+                };
+                std::string language = getStr("language");
+                std::string prompt = getStr("prompt");
+                return createPromiseTask(runtime, callInvoker, [contextId, audio, language, prompt]() -> PromiseResultGenerator {
+                    auto ctx = getContextOrThrow(contextId);
+                    const auto p = ctx->getASRPrompt(audio, language, prompt);
+                    json res = json::object({
+                        {"system", p.system},
+                        {"user", p.user},
+                        {"media_first", p.media_first},
+                    });
+                    return [res](jsi::Runtime& rt) {
+                        return fromJson(rt, res);
+                    };
+                }, contextId);
+            }
+        );
+        runtime.global().setProperty(runtime, "llamaGetASRPrompt", getASRPrompt);
+
         auto embedding = jsi::Function::createFromHostFunction(runtime,
             jsi::PropNameID::forAscii(runtime, "llamaEmbedding"),
             3,

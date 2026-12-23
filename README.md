@@ -9,7 +9,7 @@ React Native binding of [llama.cpp](https://github.com/ggerganov/llama.cpp) - LL
 **Key Features:**
 
 - **GPU/NPU Acceleration**: Metal (iOS), Hexagon NPU (Android, Experimental) for on-device inference
-- **Multimodal Support**: Support vision/audio understanding models through mmproj projector integration
+- **Multimodal Support**: Support vision/audio understanding models through mmproj projector integration, including speech-to-text models (Qwen3-ASR, Cohere Transcribe)
 - **Text-to-Speech (Experimental)**: On-device neural TTS via [codec.cpp](https://github.com/mybigday/codec.cpp) — OuteTTS, Soprano, NeuTTS, CSM, Qwen3-TTS, MOSS, Chatterbox (incl. Turbo), BlueMagpie, CosyVoice / BreezyVoice — with reference-audio voice cloning
 - **Parallel Decoding**: Slot-based concurrent request processing with automatic queue management
 - **Tool Calling**: Universal function calling support via Jinja templates
@@ -387,6 +387,31 @@ const result = await context.completion({
 
 console.log('Transcription:', result.text)
 ```
+
+#### Speech-to-Text (ASR)
+
+For speech recognition models (e.g. Qwen3-ASR, Cohere Transcribe), `getFormattedASRCompletion` builds the model's own transcription prompt, as llama.cpp's server `/v1/audio/transcriptions` does. Pass its `completionParams` to `completion()` (or `parallel.completion()`):
+
+```js
+const { completionParams } = await context.getFormattedASRCompletion({
+  audio: 'file:///path/to/audio.wav', // or a data: URI (wav / mp3)
+  language: 'en', // optional
+  prompt: 'Names: Kennedy', // optional context (or instruction, depending on the model)
+})
+const result = await context.completion({ ...completionParams, temperature: 0 })
+
+console.log('Transcript:', result.content.trim())
+// Extra output of the model, e.g. Qwen3-ASR's detected language
+console.log('Info:', result.reasoning_content)
+```
+
+Some models take at most `maxSegmentSeconds` of audio per request (35 s for Cohere Transcribe, 0 means no limit). Longer audio is rejected, so split it first:
+
+```js
+const { maxSegmentSeconds } = await context.getASRCapabilities()
+```
+
+Encoder-decoder models such as Cohere Transcribe also run on a single parallel slot.
 
 #### Video Processing
 

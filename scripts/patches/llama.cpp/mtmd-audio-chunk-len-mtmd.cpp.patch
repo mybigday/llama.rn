@@ -1,0 +1,20 @@
+llama.rn: expose the projector audio chunk length, so getASRCapabilities() can tell
+the caller how long one segment may be for encoder-decoder ASR models (e.g.
+Cohere Transcribe), which take a single audio chunk per request.
+
+--- a/tools/mtmd/mtmd.cpp
++++ b/tools/mtmd/mtmd.cpp
+@@ -5088,6 +5088,13 @@
+     return ctx->ctx_a->model.hparams.audio_sample_rate;
+ }
+ 
++int mtmd_get_audio_chunk_len(const mtmd_context * ctx) {
++    if (!ctx->ctx_a) {
++        return -1;
++    }
++    return std::max(0, ctx->ctx_a->model.hparams.audio_chunk_len);
++}
++
+ mtmd_video_config mtmd_video_config_init(mtmd_video_template tmpl, const mtmd_image_preprocessor * preproc,
+                                          int32_t src_width, int32_t src_height,
+                                          int32_t src_n_frames, float src_fps) {

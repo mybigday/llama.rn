@@ -244,6 +244,22 @@ struct llama_rn_context {
     bool isMultimodalSupportVision() const;
     bool isMultimodalSupportAudio() const;
     void releaseMultimodal();
+
+    // Speech-to-text through an audio projector, see getFormattedASRCompletion() in src/index.ts
+    struct asr_capabilities {
+        int max_segment_seconds = 0;  // longest audio one request takes, 0 if any length works
+    };
+    struct asr_prompt {
+        std::string system;
+        std::string user;
+        bool media_first = false; // the audio goes before the user text
+    };
+    asr_capabilities getASRCapabilities() const;
+    // The chat turn of the model's transcription prompt, built the way llama-server's
+    // /v1/audio/transcriptions does. audio (file path or data: URI) is only read when the
+    // prompt depends on its length. prompt: context (names, terms) for models that take
+    // one, an instruction for the others.
+    asr_prompt getASRPrompt(const std::string &audio, const std::string &language, const std::string &prompt) const;
     // Media identity hashes tracked by the multimodal wrapper (empty when
     // multimodal is disabled); persisted alongside session/state files
     std::vector<std::string> getMediaHashes() const;

@@ -34,6 +34,8 @@ import type {
   NativeCompletionTokenProbItem,
   NativeCompletionResultTimings,
   JinjaFormattedChatResult,
+  ASRCapabilities,
+  ASRCompletionParams,
   FormattedChatResult,
   NativeImageProcessingResult,
   NativeLlamaChatMessage,
@@ -115,6 +117,8 @@ export type {
   NativeSpeculativeType,
   ParallelStatus,
   ParallelRequestStatus,
+  ASRCapabilities,
+  ASRCompletionParams,
 }
 
 export const RNLLAMA_MTMD_DEFAULT_MEDIA_MARKER = '<__media__>'
@@ -141,6 +145,8 @@ const jsiBindingKeys = [
   'llamaTokenize',
   'llamaDetokenize',
   'llamaGetFormattedChat',
+  'llamaGetASRCapabilities',
+  'llamaGetASRPrompt',
   'llamaEmbedding',
   'llamaRerank',
   'llamaDecide',
@@ -368,6 +374,46 @@ type NativeCompletionRequestParams = NativeCompletionParams &
 type NativeParallelCompletionRequestParams = NativeParallelCompletionParams &
   ReasoningBudgetChatMetadata
 
+/**
+ * Copy what a formatted chat needs into a completion request: the prompt,
+ * media, and for jinja the chat format, grammar, stops and parser.
+ */
+function applyFormattedChat(
+  nativeParams: Partial<NativeCompletionRequestParams>,
+  formattedResult: FormattedChatResult | JinjaFormattedChatResult,
+): void {
+  nativeParams.prompt = formattedResult.prompt || ''
+  if (formattedResult.has_media) {
+    nativeParams.media_paths = formattedResult.media_paths
+  }
+  if (formattedResult.type !== 'jinja') return
+
+  const jinjaResult = formattedResult as JinjaFormattedChatResult
+  if (typeof jinjaResult.chat_format === 'number')
+    nativeParams.chat_format = jinjaResult.chat_format
+  if (jinjaResult.grammar) nativeParams.grammar = jinjaResult.grammar
+  nativeParams.grammar_from_chat_template = !!jinjaResult.grammar
+  if (typeof jinjaResult.grammar_lazy === 'boolean')
+    nativeParams.grammar_lazy = jinjaResult.grammar_lazy
+  if (jinjaResult.grammar_triggers)
+    nativeParams.grammar_triggers = jinjaResult.grammar_triggers
+  if (jinjaResult.preserved_tokens)
+    nativeParams.preserved_tokens = jinjaResult.preserved_tokens
+  if (jinjaResult.additional_stops) {
+    if (!nativeParams.stop) nativeParams.stop = []
+    nativeParams.stop.push(...jinjaResult.additional_stops)
+  }
+  if (typeof jinjaResult.generation_prompt === 'string')
+    nativeParams.generation_prompt = jinjaResult.generation_prompt
+  if (typeof jinjaResult.thinking_forced_open === 'boolean')
+    nativeParams.thinking_forced_open = jinjaResult.thinking_forced_open
+  if (typeof jinjaResult.thinking_start_tag === 'string')
+    nativeParams.thinking_start_tag = jinjaResult.thinking_start_tag
+  if (typeof jinjaResult.thinking_end_tag === 'string')
+    nativeParams.thinking_end_tag = jinjaResult.thinking_end_tag
+  if (jinjaResult.chat_parser) nativeParams.chat_parser = jinjaResult.chat_parser
+}
+
 export type BenchResult = {
   nKvMax: number
   nBatch: number
@@ -477,43 +523,7 @@ export class LlamaContext {
             force_pure_content: params.force_pure_content,
           },
         )
-        if (formattedResult.type === 'jinja') {
-          const jinjaResult = formattedResult as JinjaFormattedChatResult
-          nativeParams.prompt = jinjaResult.prompt || ''
-          if (typeof jinjaResult.chat_format === 'number')
-            nativeParams.chat_format = jinjaResult.chat_format
-          if (jinjaResult.grammar) nativeParams.grammar = jinjaResult.grammar
-          nativeParams.grammar_from_chat_template = !!jinjaResult.grammar
-          if (typeof jinjaResult.grammar_lazy === 'boolean')
-            nativeParams.grammar_lazy = jinjaResult.grammar_lazy
-          if (jinjaResult.grammar_triggers)
-            nativeParams.grammar_triggers = jinjaResult.grammar_triggers
-          if (jinjaResult.preserved_tokens)
-            nativeParams.preserved_tokens = jinjaResult.preserved_tokens
-          if (jinjaResult.additional_stops) {
-            if (!nativeParams.stop) nativeParams.stop = []
-            nativeParams.stop.push(...jinjaResult.additional_stops)
-          }
-          if (jinjaResult.has_media) {
-            nativeParams.media_paths = jinjaResult.media_paths
-          }
-          if (typeof jinjaResult.generation_prompt === 'string')
-            nativeParams.generation_prompt = jinjaResult.generation_prompt
-          if (typeof jinjaResult.thinking_forced_open === 'boolean')
-            nativeParams.thinking_forced_open = jinjaResult.thinking_forced_open
-          if (typeof jinjaResult.thinking_start_tag === 'string')
-            nativeParams.thinking_start_tag = jinjaResult.thinking_start_tag
-          if (typeof jinjaResult.thinking_end_tag === 'string')
-            nativeParams.thinking_end_tag = jinjaResult.thinking_end_tag
-          if (jinjaResult.chat_parser)
-            nativeParams.chat_parser = jinjaResult.chat_parser
-        } else if (formattedResult.type === 'llama-chat') {
-          const llamaChatResult = formattedResult as FormattedChatResult
-          nativeParams.prompt = llamaChatResult.prompt || ''
-          if (llamaChatResult.has_media) {
-            nativeParams.media_paths = llamaChatResult.media_paths
-          }
-        }
+        applyFormattedChat(nativeParams, formattedResult)
       } else {
         nativeParams.prompt = params.prompt || ''
       }
@@ -906,6 +916,84 @@ export class LlamaContext {
     return jinjaResult
   }
 
+  /**
+   * How this context transcribes speech; needs an audio projector
+   * (`initMultimodal`). Rejects when audio input is not enabled.
+   */
+  async getASRCapabilities(): Promise<ASRCapabilities> {
+    const { llamaGetASRCapabilities } = getJsi()
+    return llamaGetASRCapabilities(this.id)
+  }
+
+  /**
+   * Format a speech-to-text request (e.g. Qwen3-ASR, Cohere Transcribe) for
+   * `completion()` / `parallel.completion()`, the way llama.cpp's server
+   * `/v1/audio/transcriptions` builds it from the model's ASR preset:
+   *
+   * ```ts
+   * const { completionParams } = await ctx.getFormattedASRCompletion({ audio })
+   * const { content } = await ctx.completion({ ...completionParams, temperature: 0 })
+   * ```
+   *
+   * The result's `content` is the transcript; what the model reports besides
+   * it (e.g. Qwen3-ASR's detected language) is in `reasoning_content`, as
+   * `completionParams.reasoning_format` is `'auto'`. Some models start the
+   * transcript with a space; trim it if needed.
+   *
+   * Long audio on an encoder-decoder model is the caller's to split, see
+   * `getASRCapabilities().maxSegmentSeconds`.
+   *
+   * - `audio` — a file path (`file://` accepted) or a `data:` URI (wav / mp3).
+   * - `language` — language code, e.g. `'en'`; models that detect the
+   *   language ignore it or take it as a hint.
+   * - `prompt` — context such as names and terms for models that take it;
+   *   for the others, it replaces the model's default instruction. Cohere
+   *   Transcribe takes neither and ignores it.
+   */
+  async getFormattedASRCompletion(options: {
+    audio: string
+    language?: string
+    prompt?: string
+  }): Promise<{
+    prompt: string
+    media_paths: string[]
+    completionParams: ASRCompletionParams
+  }> {
+    const audio = options.audio.replace(/^file:\/\//, '')
+    const { llamaGetASRPrompt } = getJsi()
+    const preset = await llamaGetASRPrompt(this.id, audio, {
+      language: options.language,
+      prompt: options.prompt,
+    })
+
+    // Same part type as llama.cpp's server: a 'text' part would be joined to the
+    // instruction with a newline.
+    const marker = {
+      type: 'media_marker',
+      text: RNLLAMA_MTMD_DEFAULT_MEDIA_MARKER,
+    }
+    const text = preset.user ? [{ type: 'text', text: preset.user }] : []
+    const messages: RNLlamaOAICompatibleMessage[] = []
+    if (preset.system) messages.push({ role: 'system', content: preset.system })
+    messages.push({
+      role: 'user',
+      content: preset.media_first ? [marker, ...text] : [...text, marker],
+    })
+
+    const formatted = await this.getFormattedChat(messages, undefined, {
+      reasoning_format: 'auto',
+    })
+    const completionParams: ASRCompletionParams = { prompt: '' }
+    applyFormattedChat(completionParams, formatted)
+    completionParams.media_paths = [audio]
+    completionParams.reasoning_format = 'auto'
+    return {
+      prompt: completionParams.prompt,
+      media_paths: [audio],
+      completionParams,
+    }
+  }
+
   async completion(
     // `speaker` (with a vocoder): the voice that fills the prompt's voice
     // markers — a LlamaSpeaker or a builtin voice name; the model's default
@@ -943,44 +1031,7 @@ export class LlamaContext {
           force_pure_content: params.force_pure_content,
         },
       )
-      if (formattedResult.type === 'jinja') {
-        const jinjaResult = formattedResult as JinjaFormattedChatResult
-
-        nativeParams.prompt = jinjaResult.prompt || ''
-        if (typeof jinjaResult.chat_format === 'number')
-          nativeParams.chat_format = jinjaResult.chat_format
-        if (jinjaResult.grammar) nativeParams.grammar = jinjaResult.grammar
-        nativeParams.grammar_from_chat_template = !!jinjaResult.grammar
-        if (typeof jinjaResult.grammar_lazy === 'boolean')
-          nativeParams.grammar_lazy = jinjaResult.grammar_lazy
-        if (jinjaResult.grammar_triggers)
-          nativeParams.grammar_triggers = jinjaResult.grammar_triggers
-        if (jinjaResult.preserved_tokens)
-          nativeParams.preserved_tokens = jinjaResult.preserved_tokens
-        if (jinjaResult.additional_stops) {
-          if (!nativeParams.stop) nativeParams.stop = []
-          nativeParams.stop.push(...jinjaResult.additional_stops)
-        }
-        if (jinjaResult.has_media) {
-          nativeParams.media_paths = jinjaResult.media_paths
-        }
-        if (typeof jinjaResult.generation_prompt === 'string')
-          nativeParams.generation_prompt = jinjaResult.generation_prompt
-        if (typeof jinjaResult.thinking_forced_open === 'boolean')
-          nativeParams.thinking_forced_open = jinjaResult.thinking_forced_open
-        if (typeof jinjaResult.thinking_start_tag === 'string')
-          nativeParams.thinking_start_tag = jinjaResult.thinking_start_tag
-        if (typeof jinjaResult.thinking_end_tag === 'string')
-          nativeParams.thinking_end_tag = jinjaResult.thinking_end_tag
-        if (jinjaResult.chat_parser)
-          nativeParams.chat_parser = jinjaResult.chat_parser
-      } else if (formattedResult.type === 'llama-chat') {
-        const llamaChatResult = formattedResult as FormattedChatResult
-        nativeParams.prompt = llamaChatResult.prompt || ''
-        if (llamaChatResult.has_media) {
-          nativeParams.media_paths = llamaChatResult.media_paths
-        }
-      }
+      applyFormattedChat(nativeParams, formattedResult)
     } else {
       nativeParams.prompt = params.prompt || ''
     }

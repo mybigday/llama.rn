@@ -28,6 +28,7 @@ import { useExampleScreenHeader } from '../hooks/useExampleScreenHeader'
 import { buildParallelStatePath } from '../features/parallelHelpers'
 import {
   createExampleModelDefinitions,
+  isASRModel,
   isTextGenerationModel,
   type ExampleModelKey,
 } from '../utils/exampleModels'
@@ -58,7 +59,10 @@ interface ConversationSlot {
 
 const PARALLEL_MODELS = createExampleModelDefinitions(
   Object.entries(MODELS)
-    .filter(([_key, model]) => model.mmproj || isTextGenerationModel(model))
+    .filter(
+      ([_key, model]) =>
+        !isASRModel(model) && (model.mmproj || isTextGenerationModel(model)),
+    )
     .map(([key]) => key as ExampleModelKey),
 )
 

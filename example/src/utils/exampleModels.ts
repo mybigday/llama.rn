@@ -16,6 +16,7 @@ type ModelWithCapabilities = ModelWithVocoder & {
   embedding?: unknown
   ranking?: unknown
   decision?: unknown
+  asr?: boolean
 }
 
 export const createExampleModelDefinition = (
@@ -83,6 +84,10 @@ export const isRankingModel = (model: ModelConfig) =>
 
 export const isDecisionModel = (model: ModelConfig) =>
   Boolean((model as ModelWithCapabilities).decision)
+
+// A speech-to-text model, listed on the ASR screen instead of Multimodal
+export const isASRModel = (model: ModelConfig) =>
+  Boolean((model as ModelWithCapabilities).asr)
 
 export const getAllExampleModelDefinitions = (
   initializeButtonText?: string,

@@ -64,6 +64,12 @@ export const EXAMPLE_SCREEN_METADATA: Array<
     emoji: '🔊',
   },
   {
+    routeName: 'ASR',
+    title: 'Speech-to-Text',
+    homeLabel: 'Speech-to-Text',
+    emoji: '🎙️',
+  },
+  {
     routeName: 'ModelInfo',
     title: 'Model Info',
     homeLabel: 'Model Info',

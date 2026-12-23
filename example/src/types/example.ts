@@ -12,6 +12,7 @@ export type ExampleRouteName =
   | 'Embeddings'
   | 'Decision'
   | 'TTS'
+  | 'ASR'
   | 'ModelInfo'
   | 'Bench'
   | 'StressTest'

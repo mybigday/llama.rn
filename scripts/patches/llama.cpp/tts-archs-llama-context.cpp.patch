@@ -1,16 +1,15 @@
 CosyVoice (see cosyvoice-models-cosyvoice.cpp.patch) passes a KQ bias indexed
 by KV cell, which the unified-cache kv_rows attention path cannot take, so
 keep it on the dense mask.
-
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -400,7 +400,8 @@
- 
-         const char * LLAMA_KV_ROWS_DISABLE = getenv("LLAMA_KV_ROWS_DISABLE");
+@@ -413,7 +413,8 @@
          if (!LLAMA_KV_ROWS_DISABLE) {
--            cparams.auto_fkvr = cparams.kv_unified;
+             // a unified cache attends to the cells of each sequence only
+             // the k-pool (QSA) selection attends through row lists whenever the cache has a single stream
+-            cparams.auto_fkvr = (cparams.kv_unified && model.arch != LLM_ARCH_NEMOCHONK) ||
 +            // llama.rn: CosyVoice adds a KQ bias over every KV cell, which the kv_rows path cannot take
-+            cparams.auto_fkvr = cparams.kv_unified && model.arch != LLM_ARCH_COSYVOICE;
++            cparams.auto_fkvr = (cparams.kv_unified && model.arch != LLM_ARCH_NEMOCHONK && model.arch != LLM_ARCH_COSYVOICE) ||
+                                 (hparams.indexer_kpool > 0 && cparams.n_seq_max == 1);
          } else {
              LLAMA_LOG_INFO("%s: LLAMA_KV_ROWS_DISABLE set, disabling kv_rows\n", __func__);
-             cparams.auto_fkvr = false;

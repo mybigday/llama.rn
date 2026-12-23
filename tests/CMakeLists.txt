@@ -139,6 +139,9 @@ endif()
 
 rnllama_test(barbet_hidden_dump barbet_hidden_dump.cpp NATIVE_SIMD)
 
+# ASR probe: transcribe audio through the completion path
+rnllama_test(asr_probe asr_probe.cpp NATIVE_SIMD)
+
 # read_gguf_file_info() array-length reporting
 rnllama_test(model_info_test model_info_test.cpp)
 

@@ -54,12 +54,13 @@ import {
 } from '../features/multimodalHelpers'
 import {
   createExampleModelDefinitions,
+  isASRModel,
   type ExampleModelKey,
 } from '../utils/exampleModels'
 
 const MULTIMODAL_MODELS = createExampleModelDefinitions(
   Object.entries(MODELS)
-    .filter(([_key, model]) => model.mmproj)
+    .filter(([_key, model]) => model.mmproj && !isASRModel(model))
     .map(([key]) => key as ExampleModelKey),
 )
 

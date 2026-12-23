@@ -2,7 +2,7 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
 (BlueMagpie-TTS) and CosyVoice (CosyVoice-300M / BreezyVoice speech LM).
 --- a/src/llama-arch.h
 +++ b/src/llama-arch.h
-@@ -161,6 +161,8 @@
+@@ -183,6 +183,8 @@
      LLM_ARCH_EAGLE3,
      LLM_ARCH_MINIMAX_M3,
      LLM_ARCH_DFLASH,
@@ -11,7 +11,7 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
      LLM_ARCH_NANBEIGE,
      LLM_ARCH_QWEN3TTS,
      LLM_ARCH_POCKETTTS,
-@@ -188,6 +190,12 @@
+@@ -223,6 +225,12 @@
      LLM_KV_GENERAL_SAMPLING_MIROSTAT,
      LLM_KV_GENERAL_SAMPLING_MIROSTAT_TAU,
      LLM_KV_GENERAL_SAMPLING_MIROSTAT_ETA,
@@ -24,10 +24,10 @@ TTS backbones carried for codec.cpp (its patches/*-llamacpp.patch): Barbet
      LLM_KV_GENERAL_NAME,
      LLM_KV_GENERAL_AUTHOR,
      LLM_KV_GENERAL_VERSION,
-@@ -736,6 +744,11 @@
-     LLM_TENSOR_HRM_Z_L_INIT,
+@@ -939,6 +947,11 @@
      LLM_TENSOR_FC,
      LLM_TENSOR_D2T,
+     LLM_TENSOR_FC_NORM,
 +    LLM_TENSOR_INP_PROJ,          // cosyvoice: input Linear (LegacyLinearNoSubsampling)
 +    LLM_TENSOR_INP_NORM,          // cosyvoice: input LayerNorm
 +    LLM_TENSOR_ATTN_POS,          // cosyvoice: rel-pos linear_pos, per head

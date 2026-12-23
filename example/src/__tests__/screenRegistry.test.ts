@@ -15,6 +15,7 @@ describe('example screen registry', () => {
       'Embeddings',
       'Decision',
       'TTS',
+      'ASR',
       'ModelInfo',
       'Bench',
       'StressTest',

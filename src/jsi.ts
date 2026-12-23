@@ -16,6 +16,8 @@ import type {
   NativeBenchResult,
   JinjaFormattedChatResult,
   ParallelStatus,
+  ASRCapabilities,
+  NativeASRPrompt,
 } from './types'
 import type { TTSCapabilities, TTSSpeakerInfo } from './tts'
 
@@ -62,6 +64,12 @@ declare global {
       force_pure_content?: boolean
     },
   ) => Promise<string | JinjaFormattedChatResult>
+  var llamaGetASRCapabilities: (contextId: number) => Promise<ASRCapabilities>
+  var llamaGetASRPrompt: (
+    contextId: number,
+    audio: string,
+    params?: { language?: string; prompt?: string },
+  ) => Promise<NativeASRPrompt>
   var llamaEmbedding: (
     contextId: number,
     text: string,

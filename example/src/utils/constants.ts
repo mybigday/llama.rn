@@ -90,6 +90,23 @@ export const MODELS = {
     mmproj: 'mmproj-ultravox-v0_5-llama-3_2-1b-f16.gguf',
     size: '808MB (model) + 1.37GB (mmproj)',
   },
+  // Speech-to-text models (the ASR screen)
+  QWEN3_ASR_0_6B: {
+    name: 'Qwen3-ASR 0.6B (Q8_0)',
+    repo: 'ggml-org/Qwen3-ASR-0.6B-GGUF',
+    filename: 'Qwen3-ASR-0.6B-Q8_0.gguf',
+    mmproj: 'mmproj-Qwen3-ASR-0.6B-Q8_0.gguf',
+    size: '805MB (model) + 214MB (mmproj)',
+    asr: true,
+  },
+  COHERE_TRANSCRIBE_2_0_NANO: {
+    name: 'Cohere Transcribe 2.0 Nano (Q8_0)',
+    repo: 'ggml-org/cohere-transcribe-2.0-nano-GGUF',
+    filename: 'cohere-transcribe-2.0-nano-Q8_0.gguf',
+    mmproj: 'mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf',
+    size: '90MB (model) + 383MB (mmproj)',
+    asr: true,
+  },
   OUTE_TTS_0_3: {
     name: 'OuteTTS 0.3 500M (Q4_K_M) + WavTokenizer (FP16)',
     repo: 'BricksDisplay/OuteTTS-0.3-500M-GGUF',

@@ -151,7 +151,7 @@ LLAMA_CPP_PATHS=(
   vendor/miniaudio
   vendor/nlohmann
   vendor/sheredom
-  vendor/stb
+  vendor/wuffs
 )
 
 # Exported by a directory pathspec above but not wanted.
