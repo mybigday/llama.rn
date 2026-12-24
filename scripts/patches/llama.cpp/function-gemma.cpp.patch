@@ -1,12 +1,23 @@
 llama.rn: FunctionGemma tool-call template (<start_function_call>call:name{...}<end_function_call>), content-part extra fields, and template caps/variant queries used by the JSI bridge.
 --- /dev/null
 +++ b/common/parsers/function-gemma.cpp
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,84 @@
 +#include "parsers.h"
 +
 +// FunctionGemma - uses <start_function_call>call:name{...}<end_function_call>
-+common_chat_params common_chat_params_init_function_gemma(const common_chat_template &          tmpl,
-+                                                          const autoparser::generation_params & inputs) {
++namespace {
++
++struct function_gemma_dialect final : common_chat_dialect {
++    const char * name() const override { return "FunctionGemma"; }
++
++    common_chat_params init(
++            const common_chat_template & tmpl,
++            const autoparser::generation_params & inputs) const override;
++};
++
++common_chat_params function_gemma_dialect::init(
++        const common_chat_template & tmpl,
++        const autoparser::generation_params & inputs) const {
 +    common_chat_params data;
 +
 +    data.prompt            = common_chat_template_direct_apply_impl(tmpl, inputs);
@@ -65,4 +76,13 @@ llama.rn: FunctionGemma tool-call template (<start_function_call>call:name{...}<
 +    }
 +
 +    return data;
++}
++
++} // namespace
++
++std::unique_ptr<common_chat_dialect> common_chat_dialect_function_gemma(const common_chat_template & tmpl) {
++    if (tmpl.source().find("<start_function_call>") != std::string::npos) {
++        return std::make_unique<function_gemma_dialect>();
++    }
++    return nullptr;
 +}

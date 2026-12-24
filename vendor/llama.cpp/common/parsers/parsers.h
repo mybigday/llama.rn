@@ -49,17 +49,11 @@ std::unique_ptr<common_chat_dialect> common_chat_dialect_deepseek_v3_2(const com
 
 std::unique_ptr<common_chat_dialect> common_chat_dialect_functionary_v3_2(const common_chat_template & tmpl);
 
+std::unique_ptr<common_chat_dialect> common_chat_dialect_function_gemma(const common_chat_template & tmpl);
+
 std::unique_ptr<common_chat_dialect> common_chat_dialect_gemma4(const common_chat_template & tmpl);
 
-<<<<<<< llama.rn patch
-common_chat_params common_chat_params_init_function_gemma(const common_chat_template & tmpl, const autoparser::generation_params & inputs);
-
-common_chat_params common_chat_params_init_gemma4(const common_chat_template & tmpl, const autoparser::generation_params & inputs);
-||||||| upstream, previous pin
-common_chat_params common_chat_params_init_gemma4(const common_chat_template & tmpl, const autoparser::generation_params & inputs);
-=======
 std::unique_ptr<common_chat_dialect> common_chat_dialect_gigachat_v3(const common_chat_template & tmpl);
->>>>>>> upstream, new pin
 
 std::unique_ptr<common_chat_dialect> common_chat_dialect_gpt_oss(const common_chat_template & tmpl);
 
