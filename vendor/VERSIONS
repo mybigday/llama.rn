@@ -5,8 +5,8 @@
 # See vendor/README.md.
 
 LLAMA_CPP_REPO=https://github.com/ggml-org/llama.cpp
-LLAMA_CPP_REF=b13679
-LLAMA_CPP_COMMIT=3829b077cece59f7c68d2a09f4f2897e6a678c6a
+LLAMA_CPP_REF=b13708
+LLAMA_CPP_COMMIT=237d04487aef89b40e1b564bda5843308ac71b48
 
 CODEC_CPP_REPO=https://github.com/mybigday/codec.cpp
 CODEC_CPP_REF=69887762ed3bb9ffcecaff332c8b78809aff61e0

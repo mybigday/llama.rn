@@ -1,4 +1,4 @@
 #pragma once
 
 #define LLAMA_VERSION "1.2.0-dev"
-#define LLAMA_COMMIT  "3829b07"
+#define LLAMA_COMMIT  "237d044"
