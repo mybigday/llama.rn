@@ -74,12 +74,6 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
     }
 #endif
 
-#if defined(__APPLE__)
-    static int default_apple_n_threads() {
-        return std::max(1, common_cpu_get_num_math() / 2);
-    }
-#endif
-
     // ---- json lookups -----------------------------------------------------
 
     static const json* findProperty(const json& obj, const char* name) {
@@ -331,10 +325,6 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
         std::string cpuMask = getPropertyAsString(params, "cpu_mask");
 #if defined(__ANDROID__)
         set_best_cores(cparams.cpuparams, cparams.cpuparams.n_threads);
-#elif defined(__APPLE__)
-        if (cparams.cpuparams.n_threads < 0) {
-            cparams.cpuparams.n_threads = default_apple_n_threads();
-        }
 #endif
 
         cparams.n_gpu_layers = getPropertyAsInt(params, "n_gpu_layers", cparams.n_gpu_layers);
