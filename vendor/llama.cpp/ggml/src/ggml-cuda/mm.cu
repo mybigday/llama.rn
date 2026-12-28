@@ -10,6 +10,7 @@
 #include "mmvf.cuh"
 #include "mmvq.cuh"
 #include "mm-small-k.cuh"
+#include "mm-small-m.cuh"
 
 #include <cctype>
 #include <cstring>
@@ -262,6 +263,21 @@ static bool ggml_cuda_mul_mat_cublas_impl(ggml_backend_cuda_context & ctx, const
                 ne12*ne13,
                 cu_compute_type,
                 CUBLAS_GEMM_DEFAULT_TENSOR_OP));
+    } else if (r2 == 1 && ne03 == 1 && ne02 > 1 && is_src0_cont_2 && is_src1_cont_2) {
+        // src0 is broadcast across dim 3 only and src0, src1 are contiguous across dim 2
+        // use one cublasGemmStridedBatchedEx per dim 3 index
+        const int64_t stride_c = nbd2 / ggml_type_size(dst->type);
+        for (int64_t i13 = 0; i13 < ne13; ++i13) {
+            CUBLAS_CHECK(
+            cublasGemmStridedBatchedEx(cublas_h, CUBLAS_OP_T, CUBLAS_OP_N,
+                    ne01, ne11, ne10,
+                    alpha, src0_ptr,           cu_data_type_a, s01, s02,       // strideA
+                           src1_ptr + i13*s13, cu_data_type_b, s11, s12,       // strideB
+                    beta,   dst_ptr + i13*nbd3, cu_data_type,   ldc, stride_c, // strideC
+                    ne12,
+                    cu_compute_type,
+                    CUBLAS_GEMM_DEFAULT_TENSOR_OP));
+        }
     } else {
         const size_t nb02_eff = s02 * sizeof(cuda_t);
         const size_t nb03_eff = s03 * sizeof(cuda_t);
@@ -509,6 +525,18 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
 
     const int cc        = ggml_cuda_info().devices[ctx.device].cc;
     const int warp_size = ggml_cuda_info().devices[ctx.device].warp_size;
+
+    // few src1 columns and skinny weights: the kernels assume 32-lane warps
+    if (GGML_CUDA_CC_IS_NVIDIA(cc)) {
+        if (ggml_cuda_should_use_gemv16(src0, src1, dst)) {
+            ggml_cuda_mul_mat_gemv16(ctx, src0, src1, dst);
+            return false;
+        }
+        if (ggml_cuda_should_use_mm_small_m(src0, src1, dst, ggml_cuda_info().devices[ctx.device].nsm)) {
+            ggml_cuda_mul_mat_small_m(ctx, src0, src1, dst);
+            return false;
+        }
+    }
 
     // from a per-type number of src1 columns up to 24, few-row MMQ is faster than MMVF (F8_E4M3), MMVQ and MMQ
     const bool use_mmq_few = ggml_cuda_should_use_mmq_few(src0, src1, nullptr, dst, cc);
