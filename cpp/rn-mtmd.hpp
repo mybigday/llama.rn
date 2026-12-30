@@ -177,8 +177,8 @@ inline mtmd_tokenize_result tokenizeWithMedia(llama_rn_context_mtmd *mtmd_wrappe
 
     // Load all media paths
     for (const auto& media_path : media_paths) {
-        LOG_INFO("[DEBUG] Loading media: %s",
-                 media_path.substr(0, 50).c_str()); // Only log part of path for base64
+        LOG_VERBOSE("[DEBUG] Loading media: %s",
+                    media_path.substr(0, 50).c_str()); // Only log part of path for base64
 
         // Check if it's a base64 media (mtmd tells image, audio and video apart by the content)
         if (media_path.compare(0, 5, "data:") == 0) {
@@ -226,7 +226,7 @@ inline mtmd_tokenize_result tokenizeWithMedia(llama_rn_context_mtmd *mtmd_wrappe
             result.bitmap_hashes.push_back(hash.empty() ? "" : "source:" + hash);
         } else if (media_path.compare(0, 7, "http://") == 0 || media_path.compare(0, 8, "https://") == 0) {
             // HTTP URLs are not supported yet
-            LOG_ERROR("[DEBUG] HTTP/HTTPS URLs are not supported yet: %s", media_path.c_str());
+            LOG_ERROR("[DEBUG] HTTP/HTTPS URLs are not supported yet");
             throw std::runtime_error("HTTP/HTTPS URLs are not supported yet");
         } else {
             // Regular file path
@@ -439,8 +439,9 @@ inline void llama_rn_context_mtmd::processMedia(
         full_prompt += default_media_marker;
     }
 
-    LOG_INFO("[DEBUG] Processing message with role=user, content=%s", full_prompt.c_str());
-    LOG_INFO("[DEBUG] Processing %zu media with prompt: %s", media_paths.size(), prompt.c_str());
+    // Prompts and media paths are user content: keep them out of the default log levels
+    LOG_VERBOSE("[DEBUG] Processing message with role=user, content=%s", full_prompt.c_str());
+    LOG_INFO("[DEBUG] Processing %zu media", media_paths.size());
     LOG_INFO("[DEBUG] Current context state: n_past=%d, n_ctx=%d", n_past, n_ctx);
 
     auto result = tokenizeWithMedia(this, full_prompt, media_paths);
