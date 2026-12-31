@@ -1,7 +1,7 @@
 #pragma once
 
 #define GGML_VERSION "1.3.0-dev"
-#define GGML_COMMIT  "2bbde6c"
+#define GGML_COMMIT  "4a14631"
 
 #define GGML_VERSION_MAJOR (1)
 #define GGML_VERSION_MINOR (3)
