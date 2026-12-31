@@ -464,8 +464,43 @@ export class LlamaSpeaker {
   }
 }
 
+// The result of a completion that was stopped before it reached native.
+const createStoppedCompletionResult = (): NativeCompletionResult => ({
+  text: '',
+  reasoning_content: '',
+  tool_calls: [],
+  content: '',
+  chat_format: 0,
+  completion_probabilities: [],
+  tokens_predicted: 0,
+  tokens_evaluated: 0,
+  draft_tokens: 0,
+  draft_tokens_accepted: 0,
+  truncated: false,
+  stopped_eos: false,
+  stopped_word: '',
+  stopped_limit: 0,
+  stopping_word: '',
+  context_full: false,
+  interrupted: true,
+  tokens_cached: 0,
+  timings: {
+    cache_n: 0,
+    prompt_n: 0,
+    prompt_ms: 0,
+    prompt_per_token_ms: 0,
+    prompt_per_second: 0,
+    predicted_n: 0,
+    predicted_ms: 0,
+    predicted_per_token_ms: 0,
+    predicted_per_second: 0,
+  },
+})
+
 export class LlamaContext {
   id: number
+
+  private stopCount = 0
 
   gpu: boolean = false
 
@@ -1014,6 +1049,7 @@ export class LlamaContext {
     }
 
     if (params.messages) {
+      const { stopCount } = this
       const formattedResult = await this.getFormattedChat(
         params.messages,
         params.chat_template || params.chatTemplate,
@@ -1031,6 +1067,9 @@ export class LlamaContext {
           force_pure_content: params.force_pure_content,
         },
       )
+      // Native clears its stop flag when a completion starts, so a stop during
+      // the formatting would be lost.
+      if (this.stopCount !== stopCount) return createStoppedCompletionResult()
       applyFormattedChat(nativeParams, formattedResult)
     } else {
       nativeParams.prompt = params.prompt || ''
@@ -1058,6 +1097,7 @@ export class LlamaContext {
   }
 
   stopCompletion(): Promise<void> {
+    this.stopCount += 1
     const { llamaStopCompletion } = getJsi()
     return llamaStopCompletion(this.id)
   }

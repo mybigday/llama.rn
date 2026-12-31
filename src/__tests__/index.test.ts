@@ -715,3 +715,43 @@ test('Decision API', async () => {
 
   await context.release()
 })
+
+test('stopCompletion while the chat is being formatted stops that completion', async () => {
+  const context = await initLlama({ model: 'test.gguf' })
+  const formattedResult: JinjaFormattedChatResult = {
+    type: 'jinja',
+    prompt: 'formatted prompt',
+    has_media: false,
+    media_paths: [],
+  }
+  let finishFormatting: (result: JinjaFormattedChatResult) => void = () => {}
+  const getFormattedChat = jest
+    .spyOn(context, 'getFormattedChat')
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFormatting = resolve
+      }),
+    )
+    .mockResolvedValueOnce(formattedResult)
+  const nativeCalls = llamaCompletionMock.mock.calls.length
+  const events: TokenData[] = []
+
+  const completion = context.completion(
+    { messages: [{ role: 'user', content: 'Hello' }] },
+    (data) => events.push(data),
+  )
+  await context.stopCompletion()
+  finishFormatting(formattedResult)
+
+  expect(await completion).toMatchObject({ interrupted: true, text: '' })
+  expect(events).toEqual([])
+  expect(llamaCompletionMock.mock.calls).toHaveLength(nativeCalls)
+
+  // A stop does not carry over to the next completion, also when idle
+  await context.stopCompletion()
+  await context.completion({ messages: [{ role: 'user', content: 'Again' }] })
+  expect(llamaCompletionMock.mock.calls).toHaveLength(nativeCalls + 1)
+
+  await context.release()
+  getFormattedChat.mockRestore()
+})
