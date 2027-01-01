@@ -328,7 +328,9 @@ enum ggml_backend_dev_type backend_dev_type(ggml_backend_dev_t dev);
 const char * backend_dev_reg_name(ggml_backend_dev_t dev);
 // Vendor device id from the device props, or an empty string.
 std::string backend_dev_device_id(ggml_backend_dev_t dev);
-ggml_backend_buffer_type_t backend_cpu_buffer_type();
+// Keep the MoE expert weights of the first n layers on the CPU (--n-cpu-moe).
+// The caller terminates the list.
+void add_n_cpu_moe_overrides(int n, std::vector<llama_model_tensor_buft_override> & overrides);
 
 struct gguf_file_info {
     uint32_t version = 0;

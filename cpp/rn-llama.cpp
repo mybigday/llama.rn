@@ -113,8 +113,8 @@ std::string backend_dev_device_id(ggml_backend_dev_t dev) {
     return props.device_id ? props.device_id : "";
 }
 
-ggml_backend_buffer_type_t backend_cpu_buffer_type() {
-    return ggml_backend_cpu_buffer_type();
+void add_n_cpu_moe_overrides(int n, std::vector<llama_model_tensor_buft_override> & overrides) {
+    llm_add_n_cpu_ffn_overrides(n, LLM_FFN_EXPS_REGEX, overrides);
 }
 
 bool read_gguf_file_info(const std::string & path, gguf_file_info & info,
