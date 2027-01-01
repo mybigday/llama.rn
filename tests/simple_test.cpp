@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <vector>
 #include <string>
+#include <regex>
 
 // Include rnllama headers
 #include "rn-llama.h"
@@ -1033,6 +1034,32 @@ bool test_incomplete_utf8_termination() {
     }
 }
 
+// n_cpu_moe must cover every layout of the expert tensors, or some stay on the GPU (#450)
+bool test_n_cpu_moe_overrides() {
+    std::vector<llama_model_tensor_buft_override> overrides;
+    add_n_cpu_moe_overrides(2, overrides);
+
+    auto on_cpu = [&](const std::string & name) {
+        for (const auto & o : overrides) {
+            if (std::regex_search(name, std::regex(o.pattern))) {
+                return o.buft == ggml_backend_cpu_buffer_type();
+            }
+        }
+        return false;
+    };
+
+    for (const char * tensor : { "up_exps", "down_exps", "gate_exps", "gate_up_exps",
+                                 "up_chexps", "down_chexps", "gate_chexps" }) {
+        const std::string suffix = std::string(".ffn_") + tensor + ".weight";
+        if (!on_cpu("blk.0" + suffix) || !on_cpu("blk.1" + suffix) ||
+            on_cpu("blk.2" + suffix) || on_cpu("blk.10" + suffix)) {
+            std::cout << "wrong placement for " << tensor << std::endl;
+            return false;
+        }
+    }
+    return !on_cpu("blk.0.ffn_up.weight") && !on_cpu("blk.0.ffn_up_shexp.weight");
+}
+
 int main() {
     std::cout << "Starting rnllama API tests..." << std::endl;
     std::cout << "Using test model: ../tiny-random-llama.gguf" << std::endl;
@@ -1058,6 +1085,7 @@ int main() {
     results.run_test("Draft Init Failure Keeps Cache Consistent", test_draft_init_failure_keeps_cache_consistent());
     results.run_test("Bench After Completion", test_bench_after_completion());
     results.run_test("Incomplete UTF-8 Termination", test_incomplete_utf8_termination());
+    results.run_test("n_cpu_moe Overrides", test_n_cpu_moe_overrides());
 
     // Print summary
     results.print_summary();

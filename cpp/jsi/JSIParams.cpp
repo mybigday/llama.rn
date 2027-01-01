@@ -8,7 +8,6 @@
 #endif
 #include <cmath>
 #include <algorithm>
-#include <list>
 #include <thread>
 #include <fstream>
 #include <vector>
@@ -414,12 +413,7 @@ static common_grammar makeGrammar(common_grammar_type type, std::string grammar)
 
         int n_cpu_moe = getPropertyAsInt(params, "n_cpu_moe", 0);
         if (n_cpu_moe > 0) {
-            static std::list<std::string> buft_overrides;
-            for (int i = 0; i < n_cpu_moe; ++i) {
-                std::string pattern = "blk\\." + std::to_string(i) + "\\.ffn_(up|down|gate)_exps";
-                buft_overrides.push_back(pattern);
-                cparams.tensor_buft_overrides.push_back({buft_overrides.back().c_str(), rnllama::backend_cpu_buffer_type()});
-            }
+            rnllama::add_n_cpu_moe_overrides(n_cpu_moe, cparams.tensor_buft_overrides);
             cparams.tensor_buft_overrides.push_back({nullptr, nullptr});
         }
 
