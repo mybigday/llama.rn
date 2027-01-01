@@ -1033,6 +1033,96 @@ bool test_incomplete_utf8_termination() {
     }
 }
 
+// A failed llama_decode() must throw, or completion() resolves as if the model
+// had nothing to say (#451). The abort callback makes it fail on demand.
+bool test_decode_failure_throws() {
+    try {
+        llama_rn_context ctx;
+
+        common_params params;
+        params.model.path = "../tiny-random-llama.gguf";
+        params.n_ctx = 512;
+        params.n_batch = 128;
+        params.n_parallel = 2; // split cache: 256 cells per sequence
+        params.kv_unified = false;
+        params.cpuparams.n_threads = 1;
+        params.n_gpu_layers = 0;
+        params.no_kv_offload = true;
+        params.sampling.ignore_eos = true;
+        if (!ctx.loadModel(params)) return false;
+
+        bool fail = false;
+        llama_set_abort_callback(ctx.ctx, [](void * data) { return *(bool *) data; }, &fail);
+
+        auto *c = ctx.completion;
+        // Returns whether it threw; fail_at < 0 never fails
+        auto run = [&](const std::string & prompt, int fail_at, int & tokens) {
+            tokens = 0;
+            c->rewind();
+            ctx.params.prompt = prompt;
+            ctx.params.n_predict = fail_at < 0 ? 400 : 8;
+            if (!c->initSampling()) throw std::runtime_error("sampling");
+            c->beginCompletion();
+            bool threw = false;
+            try {
+                c->loadPrompt({});
+                while (c->has_next_token) {
+                    fail = tokens == fail_at;
+                    if (c->doCompletion().tok != -1) tokens++;
+                }
+            } catch (const std::exception &) {
+                threw = true;
+            }
+            fail = false;
+            c->endCompletion();
+            return threw;
+        };
+
+        int tokens = 0;
+        if (!run("Hello", 0, tokens) || tokens != 0) {
+            std::cout << "no throw when the prompt fails" << std::endl;
+            return false;
+        }
+        if (!run("Hello", 3, tokens) || tokens != 3) {
+            std::cout << "no throw when a generated token fails" << std::endl;
+            return false;
+        }
+
+        common_params embd_params;
+        embd_params.embedding = true;
+        bool embedding_threw = false;
+        fail = true;
+        try {
+            c->embedding(embd_params);
+        } catch (const std::exception &) {
+            embedding_threw = true;
+        }
+        fail = false;
+        if (!embedding_threw || c->is_predicting) {
+            std::cout << "embedding: threw=" << embedding_threw << " busy=" << c->is_predicting << std::endl;
+            return false;
+        }
+
+        // A full cache is not a failure once there is text, and the context still works
+        if (run("Hello", -1, tokens) || tokens == 0 || !c->context_full) {
+            std::cout << "full cache: tokens=" << tokens << " context_full=" << c->context_full << std::endl;
+            return false;
+        }
+
+        // A prompt over 256 cells but under n_ctx has no text to return
+        std::string long_prompt;
+        while (common_tokenize(ctx.ctx, long_prompt, true).size() < 300) long_prompt += " a";
+        if (!run(long_prompt, -1, tokens)) {
+            std::cout << "no throw when the prompt does not fit" << std::endl;
+            return false;
+        }
+        return true;
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << std::endl;
+        return false;
+    }
+}
+
 int main() {
     std::cout << "Starting rnllama API tests..." << std::endl;
     std::cout << "Using test model: ../tiny-random-llama.gguf" << std::endl;
@@ -1058,6 +1148,7 @@ int main() {
     results.run_test("Draft Init Failure Keeps Cache Consistent", test_draft_init_failure_keeps_cache_consistent());
     results.run_test("Bench After Completion", test_bench_after_completion());
     results.run_test("Incomplete UTF-8 Termination", test_incomplete_utf8_termination());
+    results.run_test("Decode Failure Throws", test_decode_failure_throws());
 
     // Print summary
     results.print_summary();

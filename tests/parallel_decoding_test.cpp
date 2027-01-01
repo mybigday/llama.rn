@@ -274,6 +274,171 @@ bool test_draft_simple_queued_completion() {
     }
 }
 
+// A failed batch must set an error, or the queued completion resolves (#451)
+bool test_decode_failure_sets_error() {
+    try {
+        llama_rn_context ctx;
+
+        common_params params;
+        params.model.path = "../tiny-random-llama.gguf";
+        params.n_ctx = 512;
+        params.n_batch = 128;
+        params.n_parallel = 2;
+        params.cpuparams.n_threads = 1;
+        params.n_gpu_layers = 0;
+        params.no_kv_offload = true;
+        params.n_predict = 4;
+        if (!ctx.loadModel(params)) {
+            std::cout << "[SKIP: Model not loaded] ";
+            return true;
+        }
+        ctx.enableParallelMode(2, 128);
+
+        bool fail = false;
+        llama_set_abort_callback(ctx.ctx, [](void * data) { return *(bool *) data; }, &fail);
+        std::vector<llama_token> prompt_tokens = common_tokenize(ctx.ctx, "Hello", false);
+
+        auto run = [&](bool should_fail) {
+            bool completed = false;
+            std::string error;
+            fail = should_fail;
+            ctx.slot_manager->queue_request(
+                params, prompt_tokens, std::vector<std::string>(), "Hello",
+                0, COMMON_REASONING_FORMAT_NONE, "", "", "", "", "", "", -1, -1,
+                [&](const completion_token_output&) {},
+                [&](llama_rn_slot* slot) {
+                    completed = true;
+                    error = slot->error_message;
+                }
+            );
+            for (int i = 0; i < 200 && !completed; i++) {
+                ctx.slot_manager->update_slots();
+            }
+            fail = false;
+            return completed ? error : std::string("not completed");
+        };
+
+        const std::string failed = run(true);
+        const std::string healthy = run(false);
+        std::cout << "[failed: '" << failed << "', healthy: '" << healthy << "'] ";
+        return failed == "failed to evaluate batch" && healthy.empty();
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << " ";
+        return false;
+    }
+}
+
+// With fewer slots than the context has sequences, a slot that fills its share
+// of the cache ends as context_full instead of failing the whole batch
+bool test_full_slot_keeps_text() {
+    try {
+        llama_rn_context ctx;
+
+        common_params params;
+        params.model.path = "../tiny-random-llama.gguf";
+        params.n_ctx = 1024;
+        params.n_batch = 128;
+        params.n_parallel = 4; // 256 cells per sequence
+        params.kv_unified = false;
+        params.cpuparams.n_threads = 1;
+        params.n_gpu_layers = 0;
+        params.no_kv_offload = true;
+        params.n_predict = 400;
+        params.sampling.ignore_eos = true;
+        if (!ctx.loadModel(params)) {
+            std::cout << "[SKIP: Model not loaded] ";
+            return true;
+        }
+        ctx.enableParallelMode(2, 128);
+
+        std::vector<llama_token> prompt_tokens = common_tokenize(ctx.ctx, "Hello", false);
+        bool completed = false;
+        bool context_full = false;
+        bool has_text = false;
+        std::string error;
+        ctx.slot_manager->queue_request(
+            params, prompt_tokens, std::vector<std::string>(), "Hello",
+            0, COMMON_REASONING_FORMAT_NONE, "", "", "", "", "", "", -1, -1,
+            [&](const completion_token_output&) {},
+            [&](llama_rn_slot* slot) {
+                completed = true;
+                context_full = slot->context_full;
+                has_text = !slot->generated_text.empty();
+                error = slot->error_message;
+            }
+        );
+        for (int i = 0; i < 600 && !completed; i++) {
+            ctx.slot_manager->update_slots();
+        }
+        if (!error.empty()) std::cout << "[error: " << error << "] ";
+        return completed && context_full && has_text && error.empty();
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << " ";
+        return false;
+    }
+}
+
+// A prompt that does not fit its sequence fails alone, not with the running requests
+bool test_oversized_prompt_fails_alone() {
+    try {
+        llama_rn_context ctx;
+
+        common_params params;
+        params.model.path = "../tiny-random-llama.gguf";
+        params.n_ctx = 512;
+        params.n_batch = 512;
+        params.n_parallel = 2; // 256 cells per sequence
+        params.kv_unified = false;
+        params.cpuparams.n_threads = 1;
+        params.n_gpu_layers = 0;
+        params.no_kv_offload = true;
+        params.n_predict = 40;
+        params.sampling.ignore_eos = true;
+        if (!ctx.loadModel(params)) {
+            std::cout << "[SKIP: Model not loaded] ";
+            return true;
+        }
+        ctx.enableParallelMode(2, 512);
+
+        int completed = 0;
+        auto queue = [&](const std::vector<llama_token> & tokens, std::string & error) {
+            ctx.slot_manager->queue_request(
+                params, tokens, std::vector<std::string>(), "Hello",
+                0, COMMON_REASONING_FORMAT_NONE, "", "", "", "", "", "", -1, -1,
+                [&](const completion_token_output&) {},
+                [&](llama_rn_slot* slot) {
+                    completed++;
+                    error = slot->error_message;
+                }
+            );
+        };
+
+        const std::vector<llama_token> prompt_tokens = common_tokenize(ctx.ctx, "Hello", false);
+        std::string running_error, oversized_error, next_error;
+        queue(prompt_tokens, running_error);
+        for (int i = 0; i < 10; i++) {
+            ctx.slot_manager->update_slots();
+        }
+        if (completed != 0) return false;
+
+        queue(std::vector<llama_token>(300, prompt_tokens.back()), oversized_error);
+        for (int i = 0; i < 200 && completed < 2; i++) {
+            ctx.slot_manager->update_slots();
+        }
+        queue(prompt_tokens, next_error);
+        for (int i = 0; i < 200 && completed < 3; i++) {
+            ctx.slot_manager->update_slots();
+        }
+
+        std::cout << "[running: '" << running_error << "', oversized: '" << oversized_error << "'] ";
+        return completed == 3 && running_error.empty() &&
+            oversized_error == "Context is full" && next_error.empty();
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << " ";
+        return false;
+    }
+}
+
 // Test 4: Slot Manager initialization with actual context
 bool test_slot_manager_initialization() {
     try {
@@ -1710,6 +1875,9 @@ int main() {
     // Actual completion tests
     results.run_test("Single Request Completion", test_single_request_completion());
     results.run_test("Sampling Init Failure Fails Request", test_sampling_init_failure_fails_request());
+    results.run_test("Decode Failure Sets Error", test_decode_failure_sets_error());
+    results.run_test("Full Slot Keeps Text", test_full_slot_keeps_text());
+    results.run_test("Oversized Prompt Fails Alone", test_oversized_prompt_fails_alone());
     results.run_test("Concurrent Requests Completion", test_concurrent_requests_completion());
     results.run_test("Request Cancellation", test_request_cancellation());
     results.run_test("Sequential Requests", test_sequential_requests());
