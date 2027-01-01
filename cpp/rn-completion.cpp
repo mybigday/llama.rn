@@ -651,8 +651,7 @@ void llama_rn_context_completion::loadPrompt(const std::vector<std::string> &med
                 int ret = llama_encode(parent_ctx->ctx, llama_batch_get_one(embd.data() + n_past_batch, n_eval));
                 if (ret < 0) {
                     LOG_ERROR("Failed to encode token batch, code: %d, n_eval: %d, n_past_batch: %d", ret, n_eval, n_past_batch);
-                    has_next_token = false;
-                    return;
+                    throw std::runtime_error("failed to encode prompt batch, ret=" + std::to_string(ret));
                 }
 
                 n_past_batch += n_eval;
@@ -1180,8 +1179,7 @@ completion_token_output llama_rn_context_completion::nextToken()
                 llama_batch_free(b);
                 if (rc) {
                     LOG_ERROR("failed to eval the TTS prompt, n_past: %d", (int) n_past);
-                    has_next_token = false;
-                    return result;
+                    throw std::runtime_error("failed to evaluate TTS prompt batch, ret=" + std::to_string(rc));
                 }
                 for (int r = 0; r < m; ++r) {
                     if (!is_embd) common_sampler_accept(ctx_sampling, ch.tokens[(size_t) at + r], false);
@@ -1285,6 +1283,7 @@ completion_token_output llama_rn_context_completion::nextToken()
             n_eval == 1 &&
             !tts->pending_next_embd.empty();
 
+        int ret = 0;
         if (inject_ar_embd) {
             const int n_seq = tts->n_seq;
             const int hidden_dim = (int) (tts->pending_next_embd.size() / (size_t) n_seq);
@@ -1298,33 +1297,34 @@ completion_token_output llama_rn_context_completion::nextToken()
                 b.logits[q]    = 1;
             }
             b.token        = nullptr;
-            const int rc = llama_decode(parent_ctx->ctx, b);
+            ret = llama_decode(parent_ctx->ctx, b);
             llama_batch_free(b);
             // Consume the pending embd; the next TTS step re-populates it.
             tts->pending_next_embd.clear();
-            if (rc) {
-                LOG_ERROR("failed to eval TTS embd, n_past: %d", n_past);
-                embd.resize(n_past);
-                has_next_token = false;
-                return result;
-            }
         } else {
-            if (llama_decode(parent_ctx->ctx, llama_batch_get_one(&embd[n_past], n_eval)))
-            {
-                // Leave the token text out: this level is always logged and embd is user content
-                LOG_ERROR("failed to eval, n_eval: %d, n_past: %d, n_threads: %d",
-                    n_eval,
-                    n_past,
-                    parent_ctx->params.cpuparams.n_threads
-                );
-                LOG_VERBOSE("failed to eval, embd: %s",
-                    tokens_to_str(parent_ctx->ctx, embd.cbegin() + n_past, embd.cend()).c_str());
-                // Trim embd to what the memory actually contains so a later prefix
-                // match can't claim never-written cells.
-                embd.resize(n_past);
+            ret = llama_decode(parent_ctx->ctx, llama_batch_get_one(&embd[n_past], n_eval));
+        }
+        if (ret != 0) {
+            // Leave the token text out: this level is always logged and embd is user content
+            LOG_ERROR("failed to eval, ret: %d, n_eval: %d, n_past: %d, n_threads: %d",
+                ret,
+                n_eval,
+                n_past,
+                parent_ctx->params.cpuparams.n_threads
+            );
+            LOG_VERBOSE("failed to eval, embd: %s",
+                tokens_to_str(parent_ctx->ctx, embd.cbegin() + n_past, embd.cend()).c_str());
+            // Trim embd to what the memory actually contains so a later prefix
+            // match can't claim never-written cells.
+            embd.resize(n_past);
+            if (ret == 1 && num_tokens_predicted > 0) {
+                // No free cells: a sequence can fill its share of the cache before
+                // n_ctx (n_parallel > 1 without kv_unified). Keep the text so far.
+                context_full = true;
                 has_next_token = false;
                 return result;
             }
+            throw std::runtime_error("failed to evaluate batch, ret=" + std::to_string(ret));
         }
         n_past += n_eval;
 
@@ -1567,8 +1567,14 @@ std::vector<float> llama_rn_context_completion::embedding(common_params &embd_pa
         throw std::runtime_error("Failed to initialize sampling");
     }
     beginCompletion();
-    loadPrompt({}, /*allow_state_cache*/ false);
-    doCompletion();
+    try {
+        loadPrompt({}, /*allow_state_cache*/ false);
+        doCompletion();
+    } catch (...) {
+        // is_predicting would stay set and the context would report busy
+        endCompletion();
+        throw;
+    }
     endCompletion();
 
     // Output width can differ from the hidden size (e.g. EmbeddingGemma 2)

@@ -11,6 +11,16 @@
 
 namespace rnllama {
 
+// Cells one sequence can fill. Without kv_unified the cache is split by the
+// context's n_parallel, which can be higher than the number of enabled slots.
+// A batch past this fails for every slot in it. Recurrent memory has no such limit.
+static int32_t sequence_capacity(const llama_rn_context * ctx) {
+    if (ctx == nullptr || ctx->ctx == nullptr || llama_model_is_recurrent(ctx->model)) {
+        return INT32_MAX;
+    }
+    return (int32_t) llama_n_ctx_seq(ctx->ctx);
+}
+
 // Constructor
 llama_rn_slot_manager::llama_rn_slot_manager(llama_rn_context* ctx) :
     parent_ctx(ctx),
@@ -51,7 +61,7 @@ bool llama_rn_slot_manager::init(int32_t n_parallel_, int32_t n_batch_, int32_t 
     slots.resize(n_parallel);
 
     // Initialize each slot
-    int32_t n_ctx_per_slot = n_ctx / n_parallel;
+    int32_t n_ctx_per_slot = std::min(n_ctx / n_parallel, sequence_capacity(parent_ctx));
     for (int32_t i = 0; i < n_parallel; i++) {
         slots[i].id = i;
         slots[i].parent_ctx = parent_ctx;
@@ -1130,6 +1140,18 @@ void llama_rn_slot_manager::build_batch() {
                 }
             }
 
+            // Reject a prompt that cannot fit here, before it fails the other slots' batch
+            if (slot.task_type == SLOT_TASK_TYPE_COMPLETION &&
+                slot.n_past < (llama_pos)slot.num_prompt_tokens &&
+                slot.num_prompt_tokens > (size_t)sequence_capacity(parent_ctx)) {
+                LOG_ERROR("Slot %d: Prompt (%zu tokens) does not fit", slot.id, slot.num_prompt_tokens);
+                slot.context_full = true;
+                slot.incomplete = true;
+                slot.error_message = "Context is full";
+                complete_slot(slot);
+                continue;
+            }
+
             // Process tokens up to n_batch limit (only for non-media slots)
             size_t prompt_end = slot.num_prompt_tokens;
             if (slot.save_prompt_state_pending && slot.save_prompt_state_tokens >= 0 &&
@@ -1660,6 +1682,7 @@ void llama_rn_slot_manager::update_slots() {
             for (auto& slot : slots) {
                 if (slot.state == SLOT_STATE_PROCESSING_PROMPT || slot.state == SLOT_STATE_GENERATING) {
                     slot.incomplete = true;
+                    slot.error_message = "failed to evaluate batch";
                     complete_slot(slot);
                 }
             }
