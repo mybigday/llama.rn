@@ -403,6 +403,22 @@ namespace rnllama_jsi {
         return result;
     }
 
+    // Settles a queued embedding or rerank that ends without a result
+    static std::function<void(int32_t, const std::string&)> queuedErrorCallback(
+        int contextId,
+        std::shared_ptr<react::CallInvoker> callInvoker,
+        std::shared_ptr<jsi::Runtime> runtime
+    ) {
+        return [contextId, callInvoker, runtime](int32_t requestId, const std::string& message) {
+            auto callbacks = RequestManager::getInstance().takeRequest(contextId, requestId);
+            if (!callbacks.onResult || !runtime) return;
+            invokeAsyncTracked(callInvoker, contextId, [callbacks, message, runtime](bool shouldProceed) {
+                if (!shouldProceed) return;
+                callbacks.onResult->call(*runtime, fromJson(*runtime, json::object({{"error", message}})));
+            });
+        };
+    }
+
     static json parallelStatusJson(const rnllama::llama_rn_parallel_status& status) {
         json requests = json::array();
         for (const auto& req : status.requests) {
@@ -1633,7 +1649,8 @@ namespace rnllama_jsi {
                     RequestManager::getInstance().addRequest(contextId, requestId, {nullptr, nullptr, onResult});
                     try {
                         int queuedRequestId = ctx->slot_manager->queue_embedding_request(
-                            tokens, normalize, resultCallback, requestId
+                            tokens, normalize, resultCallback, requestId,
+                            queuedErrorCallback(contextId, callInvoker, runtimePtr)
                         );
                         if (queuedRequestId != requestId) {
                             RequestManager::getInstance().takeRequest(contextId, requestId);
@@ -1694,7 +1711,8 @@ namespace rnllama_jsi {
                     RequestManager::getInstance().addRequest(contextId, requestId, {nullptr, nullptr, onResult});
                     try {
                         int queuedRequestId = ctx->slot_manager->queue_rerank_request(
-                            query, documents, normalize, resultCallback, requestId
+                            query, documents, normalize, resultCallback, requestId,
+                            queuedErrorCallback(contextId, callInvoker, runtimePtr)
                         );
                         if (queuedRequestId != requestId) {
                             RequestManager::getInstance().takeRequest(contextId, requestId);

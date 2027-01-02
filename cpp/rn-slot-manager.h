@@ -176,11 +176,14 @@ struct llama_rn_slot_manager {
         int32_t request_id = -1
     );
 
+    // on_error gets a failure or a cancellation after the request got a slot;
+    // on_result is not called then
     int32_t queue_embedding_request(
         const std::vector<llama_token>& tokens,
         int embd_normalize,
         std::function<void(int32_t, const std::vector<float>&)> on_result,
-        int32_t request_id = -1
+        int32_t request_id = -1,
+        std::function<void(int32_t, const std::string&)> on_error = nullptr
     );
 
     int32_t queue_rerank_request(
@@ -188,7 +191,8 @@ struct llama_rn_slot_manager {
         const std::vector<std::string>& documents,
         int normalize,
         std::function<void(int32_t, const std::vector<float>&)> on_results,
-        int32_t request_id = -1
+        int32_t request_id = -1,
+        std::function<void(int32_t, const std::string&)> on_error = nullptr
     );
 
     // Throws std::invalid_argument / std::runtime_error if the request cannot be answered;

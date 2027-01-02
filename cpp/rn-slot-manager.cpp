@@ -249,12 +249,26 @@ int32_t llama_rn_slot_manager::queue_request(
     return request_id;
 }
 
+// An embedding or rerank with a result never goes through complete_slot(), so its
+// on_complete only runs when it was cancelled or dropped with a failed batch
+static std::function<void(llama_rn_slot*)> report_missing_result(
+    std::function<void(int32_t, const std::string&)> on_error
+) {
+    if (!on_error) {
+        return nullptr;
+    }
+    return [on_error = std::move(on_error)](llama_rn_slot * slot) {
+        on_error(slot->request_id, slot->is_interrupted ? "the request was cancelled" : "failed to evaluate batch");
+    };
+}
+
 // Queue an embedding task for parallel processing
 int32_t llama_rn_slot_manager::queue_embedding_request(
     const std::vector<llama_token>& tokens,
     int embd_normalize,
     std::function<void(int32_t, const std::vector<float>&)> on_result,
-    int32_t request_id
+    int32_t request_id,
+    std::function<void(int32_t, const std::string&)> on_error
 ) {
     if (parent_ctx == nullptr || parent_ctx->model == nullptr || parent_ctx->ctx == nullptr) {
         LOG_ERROR("Cannot queue embedding: context not initialized");
@@ -281,6 +295,7 @@ int32_t llama_rn_slot_manager::queue_embedding_request(
     request.prompt_tokens = tokens;
     request.embd_normalize = embd_normalize;
     request.on_embedding = on_result;
+    request.on_complete = report_missing_result(std::move(on_error));
 
     {
         std::lock_guard<std::mutex> lock(slots_mutex);
@@ -308,7 +323,8 @@ int32_t llama_rn_slot_manager::queue_rerank_request(
     const std::vector<std::string>& documents,
     int normalize,
     std::function<void(int32_t, const std::vector<float>&)> on_results,
-    int32_t request_id
+    int32_t request_id,
+    std::function<void(int32_t, const std::string&)> on_error
 ) {
     if (parent_ctx == nullptr || parent_ctx->model == nullptr || parent_ctx->ctx == nullptr) {
         LOG_ERROR("Cannot queue rerank: context not initialized");
@@ -353,6 +369,7 @@ int32_t llama_rn_slot_manager::queue_rerank_request(
     request.task_type = SLOT_TASK_TYPE_RERANK;
     request.embd_normalize = normalize;
     request.on_rerank = on_results;
+    request.on_complete = report_missing_result(std::move(on_error));
 
     try {
         std::vector<llama_token> query_tokens = common_tokenize(vocab, query, false, true);
@@ -819,6 +836,7 @@ void llama_rn_slot_manager::process_pending_queue() {
                 slot->media_processed = true;
                 slot->embd_normalize = request.embd_normalize;
                 slot->on_embedding_callback = request.on_embedding;
+                slot->on_complete_callback = request.on_complete;
                 slot->n_remaining = -1;
                 slot->stop_words.clear();
                 slot->load_prompt(request.prompt_tokens);
@@ -850,6 +868,7 @@ void llama_rn_slot_manager::process_pending_queue() {
                 slot->media_processed = true;
                 slot->embd_normalize = request.embd_normalize;
                 slot->on_rerank_callback = request.on_rerank;
+                slot->on_complete_callback = request.on_complete;
                 slot->rerank_prompt_tokens = std::move(request.rerank_prompt_tokens);
                 slot->rerank_scores.assign(slot->rerank_prompt_tokens.size(), 0.0f);
                 slot->rerank_current_index = 0;

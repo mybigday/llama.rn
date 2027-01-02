@@ -209,14 +209,14 @@ declare global {
     contextId: number,
     text: string,
     params: NativeEmbeddingParams,
-    onResult: (result: Float32Array) => void,
+    onResult: (result: Float32Array | { error: string }) => void,
   ) => Promise<{ requestId: number }>
   var llamaQueueRerank: (
     contextId: number,
     query: string,
     documents: string[],
     params: NativeRerankParams,
-    onResult: (result: NativeRerankResult[]) => void,
+    onResult: (result: NativeRerankResult[] | { error: string }) => void,
   ) => Promise<{ requestId: number }>
   var llamaQueueDecide: (
     contextId: number,

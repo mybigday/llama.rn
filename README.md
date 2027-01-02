@@ -673,7 +673,7 @@ await context.parallel.disable()
 - `params`: Optional embedding parameters
 - Returns: `Promise<{ requestId, promise }>`
   - `requestId`: Unique request identifier
-  - `promise`: Resolves to embedding result when complete
+  - `promise`: Resolves to embedding result when complete, rejects if the text cannot be evaluated (e.g. it does not fit in the slot's context)
 
 **context.parallel.rerank(query, documents, params?):**
 - `query`: Query string for ranking
@@ -681,7 +681,7 @@ await context.parallel.disable()
 - `params`: Optional rerank parameters (e.g., `normalize`)
 - Returns: `Promise<{ requestId, promise }>`
   - `requestId`: Unique request identifier
-  - `promise`: Resolves to rerank results when complete
+  - `promise`: Resolves to rerank results when complete, rejects if a document cannot be evaluated
 
 ### Notes
 
