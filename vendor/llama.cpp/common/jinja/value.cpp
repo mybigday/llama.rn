@@ -513,6 +513,7 @@ static value select_or_reject(const func_args & args) {
 }
 
 static value default_value(const func_args & args) {
+    args.ensure_kwargs({"default_value", "boolean"});
     args.ensure_count(1, 3);
     value val         = args.get_pos(0);
     value val_default = args.get_kwarg_or_pos("default_value", 1, mk_val<value_string>(""));
@@ -663,7 +664,7 @@ const func_builtins & global_builtins() {
         {"test_is_string", test_type_fn<value_string>},
         {"test_is_integer", test_type_fn<value_int>},
         {"test_is_float", test_type_fn<value_float>},
-        {"test_is_number", test_type_fn<value_int, value_float>},
+        {"test_is_number", test_type_fn<value_int, value_float, value_bool>},
         {"test_is_iterable", test_type_fn<value_object, value_array, value_string, value_undefined>},
         {"test_is_sequence", test_type_fn<value_object, value_array, value_string, value_undefined>},
         {"test_is_mapping", test_type_fn<value_object>},
@@ -819,6 +820,9 @@ value apply_filter_by_name(context & ctx, std::string filter_id, value input, co
     )) {
         JJ_DEBUG("Coercing %s to String for '%s' filter", input->type().c_str(), filter_id.c_str());
         input = mk_val<value_string>(input->as_string());
+    } else if (filter_id == "join" && is_val<value_object>(input)) {
+        // Iterating a dictionary yields its keys in insertion order.
+        input = try_builtin_func(ctx, "list", input)->invoke(func_args(ctx));
     }
 
     return try_builtin_func(ctx, filter_id, input)->invoke(args);
@@ -964,7 +968,7 @@ const func_builtins & value_string_t::get_builtins() const {
         {"length", [](const func_args & args) -> value {
             args.ensure_vals<value_string>();
             jinja::string str = args.get_pos(0)->as_string();
-            return mk_val<value_int>(str.length());
+            return mk_val<value_int>(utf8_length(str.str()));
         }},
         {"startswith", [](const func_args & args) -> value {
             args.ensure_vals<value_string, value_string>();
@@ -1113,9 +1117,8 @@ const func_builtins & value_string_t::get_builtins() const {
             return mk_val<value_string>(result);
         }},
         {"int", [](const func_args & args) -> value {
-            value val_input   = args.get_pos(0);
-            value val_default = args.get_kwarg_or_pos("default", 1);
-            value val_base    = args.get_kwarg_or_pos("base",    2);
+            value val_input = args.get_pos(0);
+            value val_base  = args.get_kwarg_or_pos("base", 2);
             const int base = val_base->is_undefined() ? 10 : val_base->as_int();
             if (base != 0 && (base < 2 || base > 36)) {
                 // an out-of-range base makes std::stoi fail fast on the MSVC CRT instead of throwing
@@ -1173,7 +1176,7 @@ const func_builtins & value_string_t::get_builtins() const {
                     // fall through to the default
                 }
             }
-            return mk_val<value_int>(val_default->is_undefined() ? 0 : val_default->as_int());
+            return args.get_kwarg_or_pos("default", 1, mk_val<value_int>(0));
         }},
         {"float", [](const func_args & args) -> value {
             args.ensure_vals<value_string>();
@@ -1200,28 +1203,20 @@ const func_builtins & value_string_t::get_builtins() const {
             args.ensure_vals<value_string>();
             return mk_val<value_string>(args.get_pos(0)->as_string());
         }},
-        {"default", [](const func_args & args) -> value {
-            value input = args.get_pos(0);
-            if (!is_val<value_string>(input)) {
-                throw raised_exception("default() first argument must be a string");
-            }
-            value default_val = mk_val<value_string>("");
-            if (args.count() > 1 && !args.get_pos(1)->is_undefined()) {
-                default_val = args.get_pos(1);
-            }
-            value boolean_val = args.get_kwarg_or_pos("boolean", 2); // undefined == false
-            if (input->is_undefined() || (boolean_val->as_bool() && !input->as_bool())) {
-                return default_val;
-            } else {
-                return input;
-            }
-        }},
+        {"default", default_value},
         {"slice", [](const func_args & args) -> value {
             auto input = args.get_pos(0);
             args.ensure_val<value_string>(input);
 
-            // FIXME: byte-based slicing splits UTF-8 codepoints in multibyte strings
-            auto sliced = slice(input->as_string().str(), args);
+            const std::string str = input->as_string().str();
+            std::string sliced;
+            if (is_ascii(str)) {
+                sliced = slice(str, args);
+            } else {
+                for (const auto & c : slice(utf8_chars(str), args)) {
+                    sliced += c;
+                }
+            }
             auto res = mk_val<value_string>(sliced);
             res->val_str.mark_input_based_on(input->as_string());
             return res;
@@ -1321,16 +1316,20 @@ static value array_sum(const func_args & args) {
     value undef     = mk_val<value_undefined>();
     value attribute = args.get_kwarg_or_pos("attribute", 1);
     value start     = args.get_kwarg_or_pos("start",     2);
-    // same as the + operator: compute in double, int result if all operands are int
+    const auto & arr = args.get_pos(0)->as_array();
+    if (arr.empty() && start->is_numeric()) {
+        return start;
+    }
+    // compute in double and return an integer unless a float is present
     bool   is_float = is_val<value_float>(start);
     double sum      = start->is_undefined() ? 0.0 : start->as_float();
     const bool has_attr = has_attribute(attribute);
-    for (const auto & item : args.get_pos(0)->as_array()) {
+    for (const auto & item : arr) {
         value v = has_attr ? get_attribute(item, attribute, undef) : item;
         if (v->is_undefined() && has_attr) {
             throw raised_exception("sum: " + item->type() + " has no attribute '" + attribute->as_string().str() + "'");
         }
-        if (!is_val<value_int>(v) && !is_val<value_float>(v)) {
+        if (!v->is_numeric()) {
             throw raised_exception("sum: unsupported operand type " + v->type());
         }
         is_float = is_float || is_val<value_float>(v);
@@ -1596,10 +1595,6 @@ const func_builtins & value_array_t::get_builtins() const {
     return builtins;
 }
 
-[[noreturn]] static value object_join_not_implemented(const func_args &) {
-    throw not_implemented_exception("object join not implemented");
-}
-
 const func_builtins & value_object_t::get_builtins() const {
     if (!has_builtins) {
         static const func_builtins no_builtins = {};
@@ -1705,7 +1700,6 @@ const func_builtins & value_object_t::get_builtins() const {
             });
             return mk_val<value_array>(std::move(arr));
         }},
-        {"join", object_join_not_implemented},
     };
     return builtins;
 }
