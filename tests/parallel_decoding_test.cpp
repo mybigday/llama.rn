@@ -781,6 +781,84 @@ bool test_concurrent_requests_completion() {
     }
 }
 
+// A queued embedding or rerank that cannot be evaluated, or is cancelled, must
+// report an error: its promise has nothing else to settle it
+bool test_embedding_and_rerank_failures_report_error() {
+    try {
+        bool ok = true;
+        for (const auto pooling : {LLAMA_POOLING_TYPE_LAST, LLAMA_POOLING_TYPE_RANK}) {
+            llama_rn_context ctx;
+
+            common_params params;
+            params.model.path = "../tiny-random-llama.gguf";
+            params.n_ctx = 512; // 256 cells per sequence
+            params.n_batch = 128;
+            params.n_parallel = 2;
+            params.cpuparams.n_threads = 1;
+            params.n_gpu_layers = 0;
+            params.no_kv_offload = true;
+            params.embedding = true;
+            params.pooling_type = pooling;
+            if (!ctx.loadModel(params)) {
+                std::cout << "[SKIP: Model not loaded] ";
+                return true;
+            }
+            ctx.enableParallelMode(2, 128);
+
+            struct outcome {
+                int results = 0;
+                int errors = 0;
+                std::string error;
+                std::vector<float> values;
+            };
+            auto queue = [&](int n_words, outcome & out) {
+                std::string text;
+                for (int i = 0; i < n_words; i++) text += " hello";
+                auto on_result = [&out](int32_t, const std::vector<float> & values) {
+                    out.results++;
+                    out.values = values;
+                };
+                auto on_error = [&out](int32_t, const std::string & error) {
+                    out.errors++;
+                    out.error = error;
+                };
+                return pooling == LLAMA_POOLING_TYPE_RANK
+                    ? ctx.slot_manager->queue_rerank_request("hi", {text}, 0, on_result, -1, on_error)
+                    : ctx.slot_manager->queue_embedding_request(
+                          common_tokenize(ctx.ctx, text, true), 2, on_result, -1, on_error);
+            };
+            auto settle = [&]() {
+                for (int i = 0; i < 200 && ctx.slot_manager->has_pending_work(); i++) {
+                    ctx.slot_manager->update_slots();
+                }
+            };
+
+            outcome before, too_long, after, cancelled;
+            queue(4, before);
+            settle();
+            queue(600, too_long);
+            settle();
+            queue(4, after);
+            settle();
+            const int32_t id = queue(4, cancelled);
+            ctx.slot_manager->process_pending_queue();
+            ctx.slot_manager->cancel_request(id);
+            settle();
+
+            std::cout << "[too long: '" << too_long.error << "', cancelled: '" << cancelled.error << "'] ";
+            ok = ok &&
+                before.results == 1 && before.errors == 0 &&
+                too_long.results == 0 && too_long.errors == 1 && too_long.error == "failed to evaluate batch" &&
+                after.results == 1 && after.errors == 0 && after.values == before.values &&
+                cancelled.results == 0 && cancelled.errors == 1 && cancelled.error == "the request was cancelled";
+        }
+        return ok;
+    } catch (const std::exception& e) {
+        std::cout << "Exception: " << e.what() << " ";
+        return false;
+    }
+}
+
 // Test 18: Active and queued request cancellation
 bool test_request_cancellation() {
     try {
@@ -1712,6 +1790,7 @@ int main() {
     results.run_test("Sampling Init Failure Fails Request", test_sampling_init_failure_fails_request());
     results.run_test("Concurrent Requests Completion", test_concurrent_requests_completion());
     results.run_test("Request Cancellation", test_request_cancellation());
+    results.run_test("Embedding and Rerank Failures Report Error", test_embedding_and_rerank_failures_report_error());
     results.run_test("Sequential Requests", test_sequential_requests());
     results.run_test("Queue Overflow Handling", test_queue_overflow());
     results.run_test("Queue Request with State", test_queue_request_with_state());

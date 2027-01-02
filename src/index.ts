@@ -600,16 +600,21 @@ export class LlamaContext {
         const { llamaQueueEmbedding } = getJsi()
         try {
           let resolveResult: (value: NativeEmbeddingResult) => void
-          const resultPromise = new Promise<NativeEmbeddingResult>((res) => {
-            resolveResult = res
-          })
+          let rejectResult: (reason: Error) => void
+          const resultPromise = new Promise<NativeEmbeddingResult>(
+            (res, rej) => {
+              resolveResult = res
+              rejectResult = rej
+            },
+          )
 
           const { requestId } = await llamaQueueEmbedding(
             this.id,
             text,
             params || {},
-            (embedding) => {
-              resolveResult({ embedding: Array.from(embedding) })
+            (result) => {
+              if ('error' in result) rejectResult(new Error(result.error))
+              else resolveResult({ embedding: Array.from(result) })
             },
           )
 
@@ -641,8 +646,10 @@ export class LlamaContext {
         const { llamaQueueRerank } = getJsi()
         try {
           let resolveResult: (value: RerankResult[]) => void
-          const resultPromise = new Promise<RerankResult[]>((res) => {
+          let rejectResult: (reason: Error) => void
+          const resultPromise = new Promise<RerankResult[]>((res, rej) => {
             resolveResult = res
+            rejectResult = rej
           })
 
           const { requestId } = await llamaQueueRerank(
@@ -651,6 +658,10 @@ export class LlamaContext {
             documents,
             params || {},
             (results) => {
+              if ('error' in results) {
+                rejectResult(new Error(results.error))
+                return
+              }
               const sortedResults = results
                 .map((result: NativeRerankResult) => ({
                   ...result,

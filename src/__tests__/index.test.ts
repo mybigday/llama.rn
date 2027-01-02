@@ -12,15 +12,21 @@ Math.random = () => 0.5
 
 let llamaCompletionMock: jest.Mock
 let llamaQueueCompletionMock: jest.Mock
+let llamaQueueEmbeddingMock: jest.Mock
+let llamaQueueRerankMock: jest.Mock
 
 beforeAll(async () => {
   await NativeModules.RNLlama.install()
   const mocks = global as typeof globalThis & {
     llamaCompletion: jest.Mock
     llamaQueueCompletion: jest.Mock
+    llamaQueueEmbedding: jest.Mock
+    llamaQueueRerank: jest.Mock
   }
   llamaCompletionMock = mocks.llamaCompletion
   llamaQueueCompletionMock = mocks.llamaQueueCompletion
+  llamaQueueEmbeddingMock = mocks.llamaQueueEmbedding
+  llamaQueueRerankMock = mocks.llamaQueueRerank
 })
 
 test('LoRA and speculative inputs are passed through', async () => {
@@ -657,6 +663,25 @@ test('Parallel APIs - rerank', async () => {
     expect(typeof result.score).toBe('number')
     expect(typeof result.document).toBe('string')
   })
+
+  await context.release()
+})
+
+test('Parallel APIs - a failed embedding or rerank rejects', async () => {
+  const fail = async (...args: unknown[]) => {
+    const onResult = args[args.length - 1] as (result: unknown) => void
+    onResult({ error: 'failed to evaluate batch' })
+    return { requestId: 1 }
+  }
+  const context = await initLlama({ model: 'test.bin', embedding: true })
+
+  llamaQueueEmbeddingMock.mockImplementationOnce(fail)
+  const embedding = await context.parallel.embedding('too long')
+  await expect(embedding.promise).rejects.toThrow('failed to evaluate batch')
+
+  llamaQueueRerankMock.mockImplementationOnce(fail)
+  const rerank = await context.parallel.rerank('query', ['too long'])
+  await expect(rerank.promise).rejects.toThrow('failed to evaluate batch')
 
   await context.release()
 })
